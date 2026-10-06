@@ -1,4 +1,4 @@
-"""The central ADR-018 correctness claim: the metric -> coordinate handoff.
+"""The central correctness claim: the metric -> coordinate handoff.
 
 A SpaceCore ``F.grad`` is a metric (Riesz) gradient; an external optimizer wants
 a coordinate gradient. The adapters convert with ``X.riesz(F.grad(x))``. On a

@@ -1,5 +1,5 @@
 """
-SciPy optimizer adapters (ADR-018): ``scipy.optimize`` on flat real coordinates.
+SciPy optimizer adapters: ``scipy.optimize`` on flat real coordinates.
 
 The gradient passed is ``X.riesz(F.grad(x))``. Structure is flattened away, so
 ``bounds`` and ``constraints`` act on coordinates. SciPy's own models are

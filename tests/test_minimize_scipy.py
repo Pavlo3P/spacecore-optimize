@@ -1,4 +1,4 @@
-"""Tests for :func:`spacecore_optimize.minimize_scipy` (ADR-018).
+"""Tests for :func:`spacecore_optimize.minimize_scipy`.
 
 Covers: convergence to a known minimizer on Euclidean and weighted spaces and
 across NumPy/JAX backends; the structured (tree) round-trip; the ``x_element``
@@ -25,7 +25,7 @@ class TestConvergence:
         ctx = make_ctx(backend_name, dtype)
         X, F, x_star = euclidean_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12, "ftol": 1e-15})
+        result = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12, "ftol": 1e-15})
 
         assert bool(result.success)
         atol = 1e-5 if backend_name == "numpy" else 1e-3
@@ -35,7 +35,7 @@ class TestConvergence:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = weighted_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12, "ftol": 1e-15})
+        result = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12, "ftol": 1e-15})
 
         assert bool(result.success)
         np.testing.assert_allclose(to_numpy(result.x_element), x_star, rtol=1e-5, atol=1e-6)
@@ -50,7 +50,7 @@ class TestConvergence:
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
         x0 = (ctx.asarray([3.0, -1.0]), ctx.asarray([2.0]))
 
-        result = sc.minimize_scipy(F, x0, options={"gtol": 1e-10})
+        result = spo.minimize_scipy(F, x0, options={"gtol": 1e-10})
 
         assert isinstance(result.x_element, tuple) and len(result.x_element) == 2
         np.testing.assert_allclose(to_numpy(X.flatten(result.x_element)), 0.0, atol=1e-6)
@@ -61,7 +61,7 @@ class TestMarshalling:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = euclidean_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros())
+        result = spo.minimize_scipy(F, X.zeros())
 
         # ``x`` keeps SciPy's flat convention; ``x_element`` is the domain element.
         assert np.asarray(result.x).shape == (2,)
@@ -74,7 +74,7 @@ class TestJacPolicy:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = euclidean_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros(), jac=False, options={"gtol": 1e-8})
+        result = spo.minimize_scipy(F, X.zeros(), jac=False, options={"gtol": 1e-8})
 
         assert bool(result.success)
         np.testing.assert_allclose(to_numpy(result.x_element), x_star, atol=1e-4)
@@ -83,7 +83,7 @@ class TestJacPolicy:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = euclidean_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros(), jac="2-point", options={"gtol": 1e-8})
+        result = spo.minimize_scipy(F, X.zeros(), jac="2-point", options={"gtol": 1e-8})
 
         np.testing.assert_allclose(to_numpy(result.x_element), x_star, atol=1e-4)
 
@@ -96,8 +96,8 @@ class TestJacPolicy:
             x = X.unflatten(ctx.asarray(np.asarray(v)))
             return np.asarray(X.flatten(X.riesz(F.grad(x))), dtype=np.float64)
 
-        auto = sc.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12})
-        manual = sc.minimize_scipy(F, X.zeros(), jac=manual_jac, options={"gtol": 1e-12})
+        auto = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12})
+        manual = spo.minimize_scipy(F, X.zeros(), jac=manual_jac, options={"gtol": 1e-12})
 
         np.testing.assert_allclose(to_numpy(auto.x_element), to_numpy(manual.x_element), atol=1e-8)
 
@@ -107,7 +107,7 @@ class TestKeywordForwarding:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = euclidean_problem(ctx)  # unconstrained min at (1, 2)
 
-        result = sc.minimize_scipy(
+        result = spo.minimize_scipy(
             F, X.zeros(), method="L-BFGS-B", bounds=[(0.0, 0.5), (0.0, 0.5)]
         )
 
@@ -120,7 +120,7 @@ class TestKeywordForwarding:
         ctx = make_ctx("numpy", np.float64)
         X, F, x_star = euclidean_problem(ctx)
 
-        result = sc.minimize_scipy(F, X.zeros(), method="CG", options={"gtol": 1e-8})
+        result = spo.minimize_scipy(F, X.zeros(), method="CG", options={"gtol": 1e-8})
 
         np.testing.assert_allclose(to_numpy(result.x_element), x_star, atol=1e-4)
 

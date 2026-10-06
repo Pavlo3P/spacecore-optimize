@@ -1,10 +1,9 @@
-"""Shared marshalling helpers for the external-optimizer adapters (ADR-018).
+"""Shared marshalling helpers for the external-optimizer adapters.
 
 The adapters in this subpackage drive a mature external optimizer (SciPy, optax)
 from a SpaceCore :class:`~spacecore.Functional`. They share one central
-responsibility, recorded in ADR-018: a SpaceCore gradient ``F.grad(x)`` is a
-*metric* (Riesz) gradient (see [ADR-009](009_metric_adjoint.md) and
-[ADR-010](010_functional_contract.md)), but external NumPy/JAX optimizers consume
+responsibility, stated here: a SpaceCore gradient ``F.grad(x)`` is a
+*metric* (Riesz) gradient, but external NumPy/JAX optimizers consume
 a *coordinate* gradient. The correct, geometry-aware handoff is
 ``X.riesz(F.grad(x))`` -- the identity on a Euclidean space, and mandatory on a
 weighted/non-Euclidean one. :func:`coordinate_gradient` performs this conversion
@@ -32,7 +31,7 @@ def domain_with_geometry(F: Functional, fname: str) -> InnerProductSpace:
 
     The metric-to-coordinate gradient handoff needs ``X.riesz``; a domain without
     inner-product geometry has no Riesz map and no well-defined metric gradient
-    (ADR-010), so the adapter refuses it rather than silently assuming Euclidean.
+    (the ``Functional`` contract), so the adapter refuses it rather than silently assuming Euclidean.
     """
     X = F.domain
     if not isinstance(X, InnerProductSpace):
@@ -47,7 +46,7 @@ def domain_with_geometry(F: Functional, fname: str) -> InnerProductSpace:
 def coordinate_gradient(F: Functional, X: InnerProductSpace, x: Any) -> Any:
     """Return the coordinate gradient ``X.riesz(F.grad(x))`` at ``x``.
 
-    This is ADR-018's central conversion. ``F.grad`` returns a metric (Riesz)
+    This is the central conversion. ``F.grad`` returns a metric (Riesz)
     gradient; an external coordinate-gradient consumer wants ``X.riesz`` applied
     to it. On a Euclidean space ``X.riesz`` is the identity -- not a special-cased
     branch -- and on a weighted (diagonal) metric it multiplies by the weights.

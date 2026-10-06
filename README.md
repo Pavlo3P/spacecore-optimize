@@ -3,7 +3,7 @@
 Optimization built on [SpaceCore](https://github.com/Pavlo3P/SpaceCore). SpaceCore supplies
 spaces, geometry, operators, functionals and proxes; this package supplies the procedures.
 
-Currently: the ADR-018 external-optimizer adapters, moved out of `spacecore.optimize`
+Currently: the external-optimizer adapters, moved out of `spacecore.optimize`
 (removed from SpaceCore on branch `0.5.0a`).
 
 - `minimize_scipy`, `line_search_scipy` — drive SciPy with the metric-aware gradient

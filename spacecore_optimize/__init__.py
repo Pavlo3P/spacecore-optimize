@@ -1,9 +1,9 @@
-"""External optimizer adapters (ADR-018).
+"""External optimizer adapters.
 
 Thin functions that drive a mature external optimizer from a SpaceCore
 :class:`~spacecore.Functional`. Each adapter evaluates the objective through
 ``F.value``, converts the metric (Riesz) gradient ``F.grad`` to a coordinate
-gradient with ``X.riesz`` -- the central, geometry-aware handoff of ADR-018 --
+gradient with ``X.riesz`` -- the central, geometry-aware handoff --
 and marshals between SpaceCore elements and the optimizer's representation. The
 external optimizer owns the loop, line search, and convergence.
 """

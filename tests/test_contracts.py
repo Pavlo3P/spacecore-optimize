@@ -24,12 +24,12 @@ def ctx():
 
 
 class TestFunctionalGuard:
-    @pytest.mark.parametrize("fn", [sc.minimize_scipy, sc.line_search_scipy, sc.minimize_optax])
+    @pytest.mark.parametrize("fn", [spo.minimize_scipy, spo.line_search_scipy, spo.minimize_optax])
     def test_non_functional_rejected(self, fn):
         with pytest.raises(TypeError, match="requires a spacecore Functional"):
-            if fn is sc.line_search_scipy:
+            if fn is spo.line_search_scipy:
                 fn(object(), [1.0], [1.0])
-            elif fn is sc.minimize_optax:
+            elif fn is spo.minimize_optax:
                 fn(object(), [1.0], None, max_iter=1)
             else:
                 fn(object(), [1.0])
@@ -41,14 +41,14 @@ class TestComplexFieldGuard:
         X = sc.DenseCoordinateSpace((2,), ctx)
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
         with pytest.raises(ValueError, match="complex domain"):
-            sc.minimize_scipy(F, X.zeros())
+            spo.minimize_scipy(F, X.zeros())
 
     def test_line_search_scipy_rejects_complex(self):
         ctx = make_ctx("numpy", np.complex128)
         X = sc.DenseCoordinateSpace((2,), ctx)
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
         with pytest.raises(ValueError, match="complex domain"):
-            sc.line_search_scipy(F, X.zeros(), X.zeros())
+            spo.line_search_scipy(F, X.zeros(), X.zeros())
 
     def test_require_real_field_helper(self, ctx):
         X = sc.DenseCoordinateSpace((2,), ctx)
@@ -82,7 +82,7 @@ class TestOptaxBackendGuard:
 
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(TypeError, match="JAX-backed"):
-            sc.minimize_optax(F, X.zeros(), optax.sgd(0.1), max_iter=1)
+            spo.minimize_optax(F, X.zeros(), optax.sgd(0.1), max_iter=1)
 
     @pytest.mark.skipif(not has_jax(), reason="jax is not installed")
     def test_optax_negative_max_iter(self):
@@ -93,24 +93,24 @@ class TestOptaxBackendGuard:
         ctx = make_ctx("jax", np.float32)
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match="non-negative"):
-            sc.minimize_optax(F, X.zeros(), optax.sgd(0.1), max_iter=-1)
+            spo.minimize_optax(F, X.zeros(), optax.sgd(0.1), max_iter=-1)
 
 
 class TestScipyUnsupportedParameters:
     def test_minimize_scipy_rejects_args(self, ctx):
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match="does not support the SciPy 'args'"):
-            sc.minimize_scipy(F, X.zeros(), args=(1.0,))
+            spo.minimize_scipy(F, X.zeros(), args=(1.0,))
 
     def test_line_search_scipy_rejects_args(self, ctx):
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match="does not support the SciPy 'args'"):
-            sc.line_search_scipy(F, X.zeros(), X.zeros(), args=(1.0,))
+            spo.line_search_scipy(F, X.zeros(), X.zeros(), args=(1.0,))
 
     def test_minimize_scipy_rejects_complex_step_jac(self, ctx):
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match="jac='cs'"):
-            sc.minimize_scipy(F, X.zeros(), jac="cs", method="BFGS")
+            spo.minimize_scipy(F, X.zeros(), jac="cs", method="BFGS")
 
 
 def test_require_functional_passes_through(ctx):

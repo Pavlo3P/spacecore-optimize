@@ -1,4 +1,4 @@
-"""Tests for :func:`spacecore_optimize.minimize_optax` (ADR-018, 0.4.2 W1).
+"""Tests for :func:`spacecore_optimize.minimize_optax`.
 
 ``minimize_optax`` is the compiled, convergence-aware optax driver: the whole
 loop runs inside ``jax.jit(jax.lax.while_loop(...))`` with the fused
@@ -66,7 +66,7 @@ class TestConvergence:
 
         ctx = _jax_ctx()
         X, F, x_star = euclidean_problem(ctx)
-        res = sc.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=2000, tol=1e-5, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=2000, tol=1e-5, verbose=0)
 
         assert res.success and res.status == 0
         assert res.message == "converged"
@@ -84,7 +84,7 @@ class TestConvergence:
 
         ctx = _jax_ctx()
         X, F, x_star = weighted_problem(ctx)
-        res = sc.minimize_optax(F, X.zeros(), optax.adam(5e-2), max_iter=8000, tol=1e-5, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.adam(5e-2), max_iter=8000, tol=1e-5, verbose=0)
 
         assert res.success
         np.testing.assert_allclose(to_numpy(res.x_element), x_star, atol=2e-2)
@@ -100,7 +100,7 @@ class TestConvergence:
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
         x0 = (ctx.asarray([3.0, -1.0]), ctx.asarray([2.0]))
 
-        res = sc.minimize_optax(F, x0, optax.sgd(0.2), max_iter=500, tol=1e-4, verbose=0)
+        res = spo.minimize_optax(F, x0, optax.sgd(0.2), max_iter=500, tol=1e-4, verbose=0)
 
         # x_element is a bound domain element (not the raw optimizer pytree).
         assert isinstance(res.x_element, sc.TreeElement)
@@ -120,7 +120,7 @@ class TestConvergence:
         x0 = X.element((ctx.asarray([3.0, -1.0]), ctx.asarray([2.0])))
         assert isinstance(x0, sc.TreeElement)
 
-        res = sc.minimize_optax(F, x0, optax.sgd(0.2), max_iter=200, tol=1e-4, verbose=0)
+        res = spo.minimize_optax(F, x0, optax.sgd(0.2), max_iter=200, tol=1e-4, verbose=0)
 
         np.testing.assert_allclose(to_numpy(X.flatten(res.x_element)), 0.0, atol=1e-3)
 
@@ -134,7 +134,7 @@ class TestStopReasons:
 
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
-        res = sc.minimize_optax(F, X.zeros(), optax.adam(1e-3), max_iter=3, tol=0.0, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.adam(1e-3), max_iter=3, tol=0.0, verbose=0)
 
         assert res.num_iters == 3
         assert res.status == 1 and not res.success
@@ -146,7 +146,7 @@ class TestStopReasons:
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
         x0 = ctx.asarray([0.3, -0.7])
-        res = sc.minimize_optax(F, x0, optax.adam(1e-1), max_iter=0, tol=1e-6, verbose=0)
+        res = spo.minimize_optax(F, x0, optax.adam(1e-1), max_iter=0, tol=1e-6, verbose=0)
 
         assert res.num_iters == 0
         assert res.nfev == res.njev == 1  # only the initial evaluation
@@ -157,7 +157,7 @@ class TestStopReasons:
 
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
-        res = sc.minimize_optax(F, X.zeros(), optax.sgd(1e-2), max_iter=17, tol=0.0, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.sgd(1e-2), max_iter=17, tol=0.0, verbose=0)
 
         assert res.num_iters == 17
         assert res.n_linesearch_steps == 0
@@ -168,7 +168,7 @@ class TestStopReasons:
 
         ctx = _jax_ctx()
         X, F, x_star = euclidean_problem(ctx)
-        res = sc.minimize_optax(F, X.zeros(), optax.lbfgs(), max_iter=100, tol=1e-6, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.lbfgs(), max_iter=100, tol=1e-6, verbose=0)
 
         assert res.success
         assert res.n_linesearch_steps > 0  # lbfgs runs a line search
@@ -183,7 +183,7 @@ class TestStopReasons:
         ctx = _jax_ctx()
         X, F, _ = weighted_problem(ctx)
         # A wildly oversized step overflows to inf within a few iterations.
-        res = sc.minimize_optax(F, X.zeros(), optax.sgd(1e20), max_iter=1000, tol=1e-6, verbose=0)
+        res = spo.minimize_optax(F, X.zeros(), optax.sgd(1e20), max_iter=1000, tol=1e-6, verbose=0)
 
         assert res.status == 2 and not res.success
         assert "nonfinite" in res.message
@@ -200,7 +200,7 @@ class TestProject:
         X, F, _ = weighted_problem(ctx)
         # Retraction pins the third coordinate to zero after every update.
         project = lambda p: p.at[2].set(0.0)  # noqa: E731
-        res = sc.minimize_optax(
+        res = spo.minimize_optax(
             F, X.zeros(), optax.adam(5e-2), max_iter=200, tol=1e-8, project=project, verbose=0
         )
 
@@ -217,7 +217,7 @@ class TestHistory:
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
         # Record every iteration so value_delta[k] == value[k] - value[k-1].
-        res = sc.minimize_optax(
+        res = spo.minimize_optax(
             F, X.zeros(), optax.sgd(1e-1), max_iter=30, tol=0.0,
             history_every=1, log_every=1000, verbose=0,
         )
@@ -233,7 +233,7 @@ class TestHistory:
 
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
-        res = sc.minimize_optax(
+        res = spo.minimize_optax(
             F, X.zeros(), optax.adam(1e-1), max_iter=50, tol=1e-5,
             record_history=False, verbose=0,
         )
@@ -253,7 +253,7 @@ class TestSingleEvaluation:
         counts = {}
         for max_iter in (5, 500):
             _CountingQuadratic.calls = 0
-            sc.minimize_optax(
+            spo.minimize_optax(
                 _CountingQuadratic(X, ctx), X.zeros(), optax.sgd(1e-1),
                 max_iter=max_iter, tol=1e-9, verbose=0,
             )
@@ -316,7 +316,7 @@ class TestGuards:
         ctx = make_ctx("numpy", np.float64)
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(TypeError, match="JAX-backed"):
-            sc.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=10)
+            spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=10)
 
     @pytest.mark.parametrize(
         "kwargs, match",
@@ -333,4 +333,4 @@ class TestGuards:
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match=match):
-            sc.minimize_optax(F, X.zeros(), optax.adam(1e-1), **kwargs)
+            spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), **kwargs)

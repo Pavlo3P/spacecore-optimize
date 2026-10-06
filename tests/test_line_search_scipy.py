@@ -1,4 +1,4 @@
-"""Tests for :func:`spacecore_optimize.line_search_scipy` (ADR-018).
+"""Tests for :func:`spacecore_optimize.line_search_scipy`.
 
 The line search must return a step that decreases the objective, with the slope
 computed from the coordinate gradient so that it is correct even on a weighted
@@ -27,7 +27,7 @@ def test_returns_scipy_six_tuple(ctx):
     x = X.zeros()
     d = X.scale(-1.0, F.grad(x))
 
-    result = sc.line_search_scipy(F, x, d)
+    result = spo.line_search_scipy(F, x, d)
 
     assert isinstance(result, tuple) and len(result) == 6
 
@@ -38,7 +38,7 @@ def test_descent_step_decreases_objective_euclidean(ctx):
     d = X.scale(-1.0, F.grad(x))
     fun = flat_fun(F, X)
 
-    alpha = sc.line_search_scipy(F, x, d)[0]
+    alpha = spo.line_search_scipy(F, x, d)[0]
 
     assert alpha is not None and alpha > 0.0
     x_new = X.add(x, X.scale(alpha, d))
@@ -53,7 +53,7 @@ def test_descent_step_decreases_objective_weighted(ctx):
     d = X.scale(-1.0, F.grad(x))
     fun = flat_fun(F, X)
 
-    alpha = sc.line_search_scipy(F, x, d)[0]
+    alpha = spo.line_search_scipy(F, x, d)[0]
 
     assert alpha is not None and alpha > 0.0
     x_new = X.add(x, X.scale(alpha, d))
@@ -71,7 +71,7 @@ def test_reported_values_match_the_objective(ctx):
     x = ctx.asarray([0.5, -2.0, 1.5])
     d = X.scale(-1.0, F.grad(x))
 
-    alpha, _fc, _gc, new_fval, old_fval, _new_slope = sc.line_search_scipy(F, x, d)
+    alpha, _fc, _gc, new_fval, old_fval, _new_slope = spo.line_search_scipy(F, x, d)
 
     np.testing.assert_allclose(old_fval, float(F.value(x)), rtol=1e-10)
     x_new = X.add(x, X.scale(alpha, d))
@@ -85,6 +85,6 @@ def test_ascent_direction_returns_no_step(ctx):
     x = ctx.asarray([0.0, 0.0])
     d = F.grad(x)  # +gradient is an ascent direction
 
-    alpha = sc.line_search_scipy(F, x, d)[0]
+    alpha = spo.line_search_scipy(F, x, d)[0]
 
     assert alpha is None

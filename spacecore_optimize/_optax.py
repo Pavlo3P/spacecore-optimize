@@ -1,5 +1,5 @@
 """
-Compiled optax driver for SpaceCore functionals (ADR-018).
+Compiled optax driver for SpaceCore functionals.
 
 The loop runs in one ``jax.jit(jax.lax.while_loop(...))`` on the coordinate gradient
 ``X.riesz(F.grad(x))``. ``optax`` is imported lazily. Build the domain with
