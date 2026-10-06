@@ -9,7 +9,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import spacecore as sc
 import spacecore_optimize as spo
 
 from tests._helpers import to_numpy

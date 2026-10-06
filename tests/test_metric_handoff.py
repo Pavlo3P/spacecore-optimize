@@ -13,7 +13,6 @@ import pytest
 import scipy.optimize as sopt
 
 import spacecore as sc
-import spacecore_optimize as spo
 from spacecore_optimize._common import coordinate_gradient
 
 from tests._helpers import make_ctx

@@ -1,6 +1,8 @@
-"""External optimizer adapters.
+"""Optimization on top of SpaceCore.
 
-Thin functions that drive a mature external optimizer from a SpaceCore
+External optimizer adapters, plus the functional catalogue in
+:mod:`spacecore_optimize.functionals` (re-exported here). The adapters are thin
+functions that drive a mature external optimizer from a SpaceCore
 :class:`~spacecore.Functional`. Each adapter evaluates the objective through
 ``F.value``, converts the metric (Riesz) gradient ``F.grad`` to a coordinate
 gradient with ``X.riesz`` -- the central, geometry-aware handoff --
@@ -12,10 +14,36 @@ from __future__ import annotations
 
 from ._optax import OptaxResult, minimize_optax
 from ._scipy import line_search_scipy, minimize_scipy
+from .functionals import (
+    HuberFunctional,
+    KLDivergenceFunctional,
+    NegativeEntropyFunctional,
+    NuclearNormFunctional,
+    SpectralFunctional,
+    eigenvalue_space,
+    generalized_shrinkage,
+    least_squares,
+    project_nonneg,
+    prox_l1,
+    prox_l2sq,
+    spectralize,
+)
 
 __all__ = [
+    "HuberFunctional",
+    "KLDivergenceFunctional",
+    "NegativeEntropyFunctional",
+    "NuclearNormFunctional",
     "OptaxResult",
+    "SpectralFunctional",
+    "eigenvalue_space",
+    "generalized_shrinkage",
+    "least_squares",
     "line_search_scipy",
     "minimize_optax",
     "minimize_scipy",
+    "project_nonneg",
+    "prox_l1",
+    "prox_l2sq",
+    "spectralize",
 ]
