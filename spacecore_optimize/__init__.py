@@ -19,6 +19,7 @@ from .functionals import (
     KLDivergenceFunctional,
     NegativeEntropyFunctional,
     NuclearNormFunctional,
+    RealifiedFunctional,
     SpectralFunctional,
     eigenvalue_space,
     generalized_shrinkage,
@@ -26,6 +27,7 @@ from .functionals import (
     project_nonneg,
     prox_l1,
     prox_l2sq,
+    realify,
     spectralize,
 )
 
@@ -35,6 +37,7 @@ __all__ = [
     "NegativeEntropyFunctional",
     "NuclearNormFunctional",
     "OptaxResult",
+    "RealifiedFunctional",
     "SpectralFunctional",
     "eigenvalue_space",
     "generalized_shrinkage",
@@ -45,5 +48,6 @@ __all__ = [
     "project_nonneg",
     "prox_l1",
     "prox_l2sq",
+    "realify",
     "spectralize",
 ]
