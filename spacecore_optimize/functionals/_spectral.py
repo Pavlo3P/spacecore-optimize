@@ -101,13 +101,6 @@ class SpectralFunctional(_CoordinateFunctional[Domain]):
     _fields = ("dom", "base", "ctx")
     _dynamic = ("base",)
 
-    def _derivative_from_gradient(self, gradient):
-        if self.codomain.scalar_field == "complex":
-            raise NotImplementedError(
-                "Complex-valued spectral differentials require an explicit derivative_at implementation."
-            )
-        return super()._derivative_from_gradient(gradient)
-
     def __init__(
         self,
         dom: Domain,
@@ -115,7 +108,7 @@ class SpectralFunctional(_CoordinateFunctional[Domain]):
         ctx: Context | str | None = None,
         check_level: CheckLevel | None = None,
     ) -> None:
-        super().__init__(dom, ctx, check_level=check_level, cod=base.codomain)
+        super().__init__(dom, ctx, check_level=check_level)
         # Check the domain has a spectrum and base lives on its eigenvalue space.
         domain = cast(Any, self.domain)
         if not isinstance(domain, JordanAlgebraSpace):
