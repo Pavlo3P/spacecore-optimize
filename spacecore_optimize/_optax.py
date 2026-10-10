@@ -85,24 +85,6 @@ def _linesearch_steps(opt_state: Any) -> Any:
     return total
 
 
-def _tree_l2_norm(tree: Any) -> Any:
-    """
-    Euclidean L2 norm of a gradient pytree, correct for complex leaves.
-
-    Uses ``|g|**2 = re**2 + im**2`` per element, so a purely imaginary gradient
-    has a nonzero norm (unlike ``real(g)**2``, which would drop the imaginary part).
-    """
-    import jax
-    import jax.numpy as jnp
-
-    # sqrt of the summed squared moduli over all leaves.
-    leaves = jax.tree_util.tree_leaves(tree)
-    if not leaves:
-        return jnp.asarray(0.0)
-    squared = [jnp.sum(jnp.abs(leaf) ** 2) for leaf in leaves]
-    return jnp.sqrt(jnp.sum(jnp.stack(squared)))
-
-
 def _tree_all_finite(tree: Any) -> Any:
     """
     Return ``True`` iff every leaf is entirely finite (real and imaginary parts).
@@ -139,7 +121,7 @@ class OptaxResult:
     n_linesearch_steps : int
         Line-search steps summed over the run; about one extra evaluation each.
     final_value, final_grad_norm : float
-        Objective and coordinate-gradient norm at the final point.
+        Objective and dual gradient norm at the final point.
     x_element : Any
         The minimizer, an element of ``F.domain``.
     history : dict
@@ -181,8 +163,8 @@ def minimize_optax(
     Minimize a functional with an optax optimizer inside one ``jax.jit`` while-loop.
 
     Each iteration evaluates ``F.value_and_grad`` once and hands optax the coordinate
-    gradient ``X.riesz(F.grad(x))``. It stops when that gradient's norm is at most
-    ``tol``.
+    gradient ``X.riesz(F.grad(x))``. It stops when the dual norm of that gradient
+    (equal to ``X.norm(F.grad(x))``) is at most ``tol``.
 
     Parameters
     ----------
@@ -195,7 +177,7 @@ def minimize_optax(
     max_iter : int
         Iteration cap.
     tol : float
-        Tolerance on the coordinate-gradient norm.
+        Tolerance on the dual norm of the gradient, measured in the domain geometry.
     project : callable, optional
         Map applied to the parameters after each update, e.g. a projection.
     verbose : int
@@ -283,7 +265,8 @@ def minimize_optax(
     def evaluate(p: Any):
         value, mgrad = F.value_and_grad(p)  # fused value + metric (Riesz) gradient
         grad = X.riesz(mgrad)  # metric -> coordinate gradient for optax
-        return value, grad, _tree_l2_norm(grad)
+        # Stop on the dual norm of the differential, which is the X-norm of the Riesz gradient.
+        return value, grad, X.ops.sqrt(X._real_inner_core(mgrad, mgrad))
 
     def value_fn(p: Any):  # objective for line-search optimizers (optax minimizes)
         return F.value(p)
