@@ -28,7 +28,8 @@ def to_numpy(x):
 def make_ctx(backend_name: str = "numpy", dtype=np.float64, check_level: str = "none"):
     """Build a context; ``check_level`` is installed as the ambient default."""
     sc.set_check_level(check_level)
-    ops = {"numpy": sc.NumpyOps, "jax": sc.JaxOps}[backend_name]()
+    ops = {"numpy": "NumpyOps", "jax": "JaxOps"}[backend_name]
+    ops = getattr(sc, ops)()  # sc.JaxOps exists only when jax is installed
     return sc.Context(ops, dtype=dtype)
 
 
@@ -38,7 +39,7 @@ def numpy_jax_params():
         pytest.param("numpy", np.float64, id="numpy"),
         pytest.param(
             "jax",
-            jax_real_dtype(),
+            jax_real_dtype() if has_jax() else np.float32,  # dtype is unused when skipped
             marks=pytest.mark.skipif(not has_jax(), reason="jax is not installed"),
             id="jax",
         ),
