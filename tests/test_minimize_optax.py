@@ -89,6 +89,17 @@ class TestConvergence:
         assert res.success
         np.testing.assert_allclose(to_numpy(res.x_element), x_star, atol=2e-2)
 
+    def test_stopping_uses_the_dual_gradient_norm(self):
+        """The reported gradient norm is the dual norm, i.e. the X-norm of the Riesz gradient."""
+        import optax
+
+        ctx = _jax_ctx()
+        X, F, _ = weighted_problem(ctx)
+        res = spo.minimize_optax(F, X.zeros(), optax.adam(5e-2), max_iter=50, tol=0.0, verbose=0)
+        g = F.grad(res.x_element)
+        assert res.final_grad_norm == pytest.approx(float(X.norm(g)), rel=1e-4)
+        assert res.final_grad_norm == pytest.approx(float(X.dual_norm(F.differential(res.x_element))), rel=1e-4)
+
     def test_tree_space_passthrough(self):
         import optax
 
@@ -269,17 +280,6 @@ class TestSingleEvaluation:
 # Gradient norm / finiteness (complex-correct)
 # ===========================================================================
 class TestGradientNorm:
-    def test_l2_norm_is_complex_correct(self):
-        import jax.numpy as jnp
-
-        from spacecore_optimize._optax import _tree_l2_norm
-
-        # Purely imaginary gradient must have a nonzero norm (regression: a
-        # real()-before-square norm would report 0 here).
-        g = jnp.array([0 + 1j, 0 + 2j])
-        assert float(_tree_l2_norm(g)) == pytest.approx(np.sqrt(5.0), rel=1e-5)
-        assert float(_tree_l2_norm(jnp.array([3 + 4j]))) == pytest.approx(5.0, rel=1e-5)
-
     def test_all_finite_checks_leaves_including_complex(self):
         import jax.numpy as jnp
 

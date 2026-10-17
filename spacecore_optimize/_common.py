@@ -44,14 +44,13 @@ def domain_with_geometry(F: Functional, fname: str) -> InnerProductSpace:
 
 
 def coordinate_gradient(F: Functional, X: InnerProductSpace, x: Any) -> Any:
-    """Return the coordinate gradient ``X.riesz(F.grad(x))`` at ``x``.
+    """Return the coordinate gradient ``F.differential(x)`` at ``x``.
 
-    This is the central conversion. ``F.grad`` returns a metric (Riesz)
-    gradient; an external coordinate-gradient consumer wants ``X.riesz`` applied
-    to it. On a Euclidean space ``X.riesz`` is the identity -- not a special-cased
-    branch -- and on a weighted (diagonal) metric it multiplies by the weights.
+    This is the central conversion: an external coordinate-gradient consumer wants
+    the differential covector, which equals ``X.riesz(F.grad(x))``. Coordinate
+    functionals return it directly, without a Riesz-map round trip.
     """
-    return X.riesz(F.grad(x))
+    return F.differential(x)
 
 
 def require_real_field(X: InnerProductSpace, fname: str) -> None:

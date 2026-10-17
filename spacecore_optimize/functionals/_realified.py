@@ -86,7 +86,7 @@ class RealifiedFunctional(Functional):
         dom = DenseCoordinateSpace(
             (2 * X.size,), real_ctx, check_level=X.check_level
         )
-        super().__init__(dom, real_ctx, check_level=X.check_level, cod=base.codomain)
+        super().__init__(dom, real_ctx, check_level=X.check_level)
         self.base = base
         self.complex_space = X
 
