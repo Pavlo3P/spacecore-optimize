@@ -4,22 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spacecore-optimize"
-version = "0.1.0.dev0"
-description = "Optimization on top of SpaceCore: external-optimizer adapters and first-order algorithms."
+version = "0.0.1"
+description = "Optimization on top of SpaceCore: SciPy and optax adapters, and a catalogue of functionals and proximal steps."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Pavlo Pelikh" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Development Status :: 3 - Alpha",
+]
 dependencies = [
-  "spacecore",
+  "spacecore>=0.5.0",
   "numpy>=2.0.0",
   "scipy>=1.17",
 ]
+
+[project.urls]
+Source = "https://github.com/Pavlo3P/spacecore-optimize"
+SpaceCore = "https://github.com/Pavlo3P/SpaceCore"
 
 [project.optional-dependencies]
 # optax adapter (``minimize_optax``); needs a JAX backend.
 optax = ["jax>=0.9.1", "optax>=0.2"]
 dev = ["pytest>=8.0"]
+docs = ["sphinx>=8.0", "pydata-sphinx-theme>=0.16"]
 
 [tool.setuptools.packages.find]
 include = ["spacecore_optimize*"]
