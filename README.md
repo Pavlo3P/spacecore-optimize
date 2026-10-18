@@ -56,6 +56,8 @@ The norms covered by SpaceCore's own prox rules (`LpNormFunctional`,
 
 ## Documentation
 
+Published at https://pavlo3p.github.io/spacecore-optimize/. To build locally:
+
 ```bash
 pip install -e ".[docs]"
 sphinx-build -W docs docs/_build/html

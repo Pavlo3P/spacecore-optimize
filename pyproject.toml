@@ -27,6 +27,7 @@ dependencies = [
 ]
 
 [project.urls]
+Documentation = "https://pavlo3p.github.io/spacecore-optimize/"
 Source = "https://github.com/Pavlo3P/spacecore-optimize"
 SpaceCore = "https://github.com/Pavlo3P/SpaceCore"
 Changelog = "https://github.com/Pavlo3P/spacecore-optimize/blob/main/CHANGELOG.md"

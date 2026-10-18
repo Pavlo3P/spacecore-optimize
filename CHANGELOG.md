@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.0.1] — unreleased (date set at tagging)
+## [0.0.1] — 2026-10-18
 
 First release, carved out of SpaceCore 0.5.0, which keeps no optimization loops.
 
