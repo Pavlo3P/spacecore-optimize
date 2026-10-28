@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.2] — 2026-10-27
+
+### Fixed
+
+- `minimize_optax` returns `x_element` on the domain's JAX backend. It was a host NumPy
+  copy, which a JAX-backed space rejects as a member from check level `"standard"` up.
+
 ## [0.0.1] — 2026-10-18
 
 First release, carved out of SpaceCore 0.5.0, which keeps no optimization loops.
