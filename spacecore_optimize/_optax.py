@@ -387,7 +387,8 @@ def minimize_optax(
         print(_ROW_FMT.format(i=0, v=float(np.real(value0)), d=0.0, g=float(grad_norm0)))
 
     t1 = perf_counter()
-    result = jax.device_get(compiled(init_state, tol_arr))
+    out = compiled(init_state, tol_arr)
+    result = jax.device_get(out)
     execution_seconds = perf_counter() - t1
 
     # Unpack the result on the host.
@@ -403,8 +404,10 @@ def minimize_optax(
     final_value = float(np.real(final.value))
     final_grad_norm = float(final.grad_norm)
     # Return the minimizer as an element of F.domain (bound element for a
-    # structured space; the raw array is already an element otherwise).
-    x_element = X.element(final.params) if isinstance(X, TreeSpace) else final.params
+    # structured space; the raw array is already an element otherwise). It is
+    # taken from the device output, not the host copy, so it stays on X's backend.
+    params = out.state.params
+    x_element = X.element(params) if isinstance(X, TreeSpace) else params
     # Status 2: diverged; 0: converged; 1: iteration cap.
     finite = bool(np.asarray(result.finite))
     success = finite and final_grad_norm <= tol

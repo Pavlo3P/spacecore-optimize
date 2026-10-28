@@ -78,6 +78,15 @@ class TestConvergence:
         assert res.nfev == res.njev == res.num_iters + 1
         np.testing.assert_allclose(to_numpy(res.x_element), x_star, atol=1e-2)
 
+    def test_x_element_stays_on_the_jax_backend(self):
+        # The minimizer is handed back to the domain's own methods, which check the backend.
+        import optax
+
+        ctx = make_ctx("jax", np.float32, check_level="standard")  # the space checks its members' backend
+        X, F, _ = euclidean_problem(ctx)
+        res = spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=50, verbose=0)
+        X.norm(res.x_element)
+
     def test_weighted_metric_handoff(self):
         """X.riesz coordinate-gradient handoff drives optax to the metric minimizer."""
         import optax
