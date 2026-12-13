@@ -171,3 +171,15 @@ class TestFlatSpectralLift:
         M = numpy_ctx.asarray(m)
         np.testing.assert_allclose(float(f.value(M)), 0.5 * np.sum(m * m))
         np.testing.assert_allclose(to_numpy(f.grad(M)), m)
+
+
+def test_entropy_is_infinite_off_its_domain(numpy_ctx):
+    # A negative eigenvalue (or entry) lies outside x >= 0, where the entropy is +inf.
+    H = sc.HermitianSpace(2, ctx=numpy_ctx)
+    X = sc.DenseCoordinateSpace((2,), numpy_ctx)
+    lifted = spo.spectralize(H, spo.NegativeEntropyFunctional)
+    assert np.isinf(to_numpy(lifted.value(numpy_ctx.asarray(np.diag([-0.5, 0.5])))))
+    assert np.isinf(to_numpy(spo.NegativeEntropyFunctional(X).value(numpy_ctx.asarray([-0.5, 0.5]))))
+    kl = spo.KLDivergenceFunctional(numpy_ctx.asarray([1.0, 2.0]), X)
+    assert np.isinf(to_numpy(kl.value(numpy_ctx.asarray([-0.5, 0.5]))))
+    assert np.isfinite(to_numpy(lifted.value(numpy_ctx.asarray(np.diag([0.0, 0.5])))))

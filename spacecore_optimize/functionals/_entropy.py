@@ -58,7 +58,8 @@ class NegativeEntropyFunctional(_CoordinateFunctional[Domain]):
         o = self.ops
         positive = x > 0
         safe = o.where(positive, x, cast(Any, 1.0))
-        return o.sum(o.where(positive, x * o.log(safe), cast(Any, 0.0)))
+        total = o.sum(o.where(positive, x * o.log(safe), cast(Any, 0.0)))
+        return o.where(o.min(x) < 0, o.inf, total)  # +inf off the domain x >= 0
 
     def _coordinate_grad(self, x: Any) -> Any:
         """Euclidean coordinate gradient ``log x_i + 1`` (defined for ``x_i > 0``)."""
@@ -125,7 +126,8 @@ class KLDivergenceFunctional(_CoordinateFunctional[Domain]):
         o = self.ops
         positive = x > 0
         ratio = o.where(positive, x / self._target, cast(Any, 1.0))
-        return o.sum(o.where(positive, x * o.log(ratio), cast(Any, 0.0)))
+        total = o.sum(o.where(positive, x * o.log(ratio), cast(Any, 0.0)))
+        return o.where(o.min(x) < 0, o.inf, total)  # +inf off the domain x >= 0
 
     def _coordinate_grad(self, x: Any) -> Any:
         """Euclidean coordinate gradient ``log(x_i / t_i) + 1`` (for ``x_i > 0``)."""
