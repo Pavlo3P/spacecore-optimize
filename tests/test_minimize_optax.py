@@ -35,15 +35,15 @@ class _CountingQuadratic(sc.Functional):
 
     calls = 0
 
-    def value(self, x, *args, **kwargs):
+    def _value_core(self, x, *args, **kwargs):
         return self.ops.sum(x * x) * 0.5
 
-    def grad(self, x, *args, **kwargs):
+    def _grad_core(self, x, *args, **kwargs):
         return x
 
-    def value_and_grad(self, x, *args, **kwargs):
+    def _value_and_grad_core(self, x, *args, **kwargs):
         type(self).calls += 1
-        return self.value(x), self.grad(x)
+        return self._value_core(x), self._grad_core(x)
 
     def tree_flatten(self):
         return (), (self.domain, self.ctx)

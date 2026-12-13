@@ -64,3 +64,12 @@ def test_rejects_real_domain(numpy_ctx):
     F = sc.SquaredL2NormFunctional(sc.DenseCoordinateSpace((2,), numpy_ctx))
     with pytest.raises(ValueError):
         spo.RealifiedFunctional(F)
+
+
+def test_vvalue_matches_a_loop_of_values(numpy_complex_ctx):
+    # SpaceCore 0.5.1 batches through _value_core; a decorated public value was never reached.
+    R = _realified(numpy_complex_ctx)
+    ws = np.random.default_rng(0).standard_normal((3, R.domain.size))
+    rctx = R.domain.ctx
+    values = to_numpy(R.vvalue(rctx.asarray(ws)))
+    np.testing.assert_allclose(values, [to_numpy(R.value(rctx.asarray(w))) for w in ws])

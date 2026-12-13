@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from spacecore import CheckLevel, Context, checked_method
+from spacecore import CheckLevel, Context
 from spacecore.functional._base import Domain
 from spacecore.functional._linear import _convert_space_element
 from spacecore.functional.tools._coordinate import _CoordinateFunctional
@@ -52,8 +52,7 @@ class NegativeEntropyFunctional(_CoordinateFunctional[Domain]):
     ) -> None:
         super().__init__(dom, ctx, check_level=check_level)
 
-    @checked_method(in_space="domain", out_space="codomain")
-    def value(self, x: Any) -> Any:
+    def _value_core(self, x: Any) -> Any:
         """Return ``sum_i x_i log x_i`` with ``0 log 0 = 0``."""
         # sum x log x, with 0 log 0 = 0 (log evaluated on a safe input).
         o = self.ops
@@ -120,8 +119,7 @@ class KLDivergenceFunctional(_CoordinateFunctional[Domain]):
         """Stored reference element ``t``."""
         return self._target
 
-    @checked_method(in_space="domain", out_space="codomain")
-    def value(self, x: Any) -> Any:
+    def _value_core(self, x: Any) -> Any:
         """Return ``sum_i x_i log(x_i / t_i)`` with ``0 log 0 = 0``."""
         # sum x log(x / t), with 0 log 0 = 0.
         o = self.ops

@@ -18,7 +18,6 @@ from spacecore import (
     CoordinateSpace,
     DenseCoordinateSpace,
     Functional,
-    checked_method,
 )
 
 
@@ -102,19 +101,15 @@ class RealifiedFunctional(Functional):
         v = w[:m] + 1j * w[m:]
         return self.complex_space.unflatten(self.complex_space.ctx.asarray(v))
 
-    # Output-only: the input is validated by ``base.value`` against the *complex*
-    # domain after ``from_real``, so an ``in_space`` here would check ``w``
-    # against the wrong space.
-    @checked_method(out_space="codomain")
-    def value(self, w: Any, *args: Any, **kwargs: Any) -> Any:
+    def _value_core(self, w: Any, *args: Any, **kwargs: Any) -> Any:
         """Return ``base.value`` at the complex element ``w`` encodes."""
         return self.base.value(self.from_real(w), *args, **kwargs)
 
-    def grad(self, w: Any, *args: Any, **kwargs: Any) -> Any:
+    def _grad_core(self, w: Any, *args: Any, **kwargs: Any) -> Any:
         """Return the stacked real gradient ``(Re g_v, Im g_v)``."""
-        return self.value_and_grad(w, *args, **kwargs)[1]
+        return self._value_and_grad_core(w, *args, **kwargs)[1]
 
-    def value_and_grad(self, w: Any, *args: Any, **kwargs: Any) -> Tuple[Any, Any]:
+    def _value_and_grad_core(self, w: Any, *args: Any, **kwargs: Any) -> Tuple[Any, Any]:
         """Return ``(value, stacked real gradient)`` from one fused base evaluation.
 
         ``riesz`` maps the base's metric gradient back to coordinates before the

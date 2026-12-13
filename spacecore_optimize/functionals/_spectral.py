@@ -16,7 +16,6 @@ from spacecore import (
     Functional,
     JordanAlgebraSpace,
     LpNormFunctional,
-    checked_method,
 )
 from spacecore.functional._base import Domain
 from spacecore.functional.tools._coordinate import _CoordinateFunctional
@@ -137,8 +136,7 @@ class SpectralFunctional(_CoordinateFunctional[Domain]):
             )
         self.base = base
 
-    @checked_method(in_space="domain", out_space="codomain")
-    def value(self, x: Any) -> Any:
+    def _value_core(self, x: Any) -> Any:
         """Return ``f(lambda(x))``."""
         return self.base.value(cast(Any, self.domain).spectrum(x))
 
