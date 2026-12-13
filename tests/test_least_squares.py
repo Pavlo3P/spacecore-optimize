@@ -180,3 +180,22 @@ def test_least_squares_on_native_members():
     np.testing.assert_allclose(f.value(x), 0.5 * np.sum(w * r * r))
     # Riesz gradient A^*(Ax - b) with self-adjoint diagonal A.
     np.testing.assert_allclose(_as_numpy(f.grad(x)), diag * r)
+
+
+def test_traced_and_differentiable_weights():
+    # Weight validation must not read values through NumPy: jit traces them, Torch tracks gradients.
+    rng = np.random.default_rng(0)
+    M, b, x = rng.standard_normal((4, 3)), rng.standard_normal(4), np.ones(3)
+    jax = pytest.importorskip("jax")
+    ctx = sc.Context("jax", "float32")
+    X, Y = sc.DenseCoordinateSpace((3,), ctx), sc.DenseCoordinateSpace((4,), ctx)
+    A = sc.DenseLinOp(ctx.asarray(M), X, Y, ctx)
+    loss = jax.jit(lambda w: spo.least_squares(A, ctx.asarray(b), weights=w).value(ctx.asarray(x)))
+    np.testing.assert_allclose(loss(ctx.asarray(np.ones(4))), 0.5 * np.sum((M @ x - b) ** 2), rtol=1e-5)
+    torch = pytest.importorskip("torch")
+    ctx = sc.Context("torch", "float64")
+    X, Y = sc.DenseCoordinateSpace((3,), ctx), sc.DenseCoordinateSpace((4,), ctx)
+    w = torch.ones(4, dtype=torch.float64, requires_grad=True)
+    f = spo.least_squares(sc.DenseLinOp(ctx.asarray(M), X, Y, ctx), ctx.asarray(b), weights=w)
+    (grad,) = torch.autograd.grad(f.value(ctx.asarray(x)), w)
+    np.testing.assert_allclose(grad.numpy(), 0.5 * (M @ x - b) ** 2)

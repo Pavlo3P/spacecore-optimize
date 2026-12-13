@@ -48,7 +48,9 @@ def least_squares(
     Returns
     -------
     LinOpQuadraticForm
-        The objective; its gradient is ``2 scale A.H (W (A x - b))``.
+        The objective; its gradient is ``2 scale A.H (W (A x - b))``. The linear term
+        ``A.H W b`` and the offset are computed here, so rebuild the objective after
+        changing ``A``, ``b`` or ``weights`` in place.
 
     Examples
     --------
@@ -85,13 +87,14 @@ def least_squares(
     # Weighted: the same with W = diag(w) inserted, after validating w.
     else:
         w = ctx.asarray(weights)
-        w_np = _np.asarray(w)
-        if tuple(w_np.shape) != tuple(Y.shape):
+        if tuple(w.shape) != tuple(Y.shape):
             raise ValueError(
                 f"least_squares weights must have the codomain shape {tuple(Y.shape)}, "
-                f"got {tuple(w_np.shape)}."
+                f"got {tuple(w.shape)}."
             )
-        if not _np.all(_np.isfinite(w_np)) or not _np.all(w_np > 0):
+        # Read the values only eagerly: traced or differentiable weights stay on the backend.
+        xp = ctx.ops.xp
+        if not ctx.ops.is_tracing() and not bool(xp.all(xp.isfinite(w) & (w > 0))):
             raise ValueError("least_squares weights must be strictly positive and finite.")
         W = DiagonalLinOp(w, Y, ctx)
         Wb = W.apply(b)
