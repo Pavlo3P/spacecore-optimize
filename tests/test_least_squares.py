@@ -199,3 +199,39 @@ def test_traced_and_differentiable_weights():
     f = spo.least_squares(sc.DenseLinOp(ctx.asarray(M), X, Y, ctx), ctx.asarray(b), weights=w)
     (grad,) = torch.autograd.grad(f.value(ctx.asarray(x)), w)
     np.testing.assert_allclose(grad.numpy(), 0.5 * (M @ x - b) ** 2)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "jax", "torch"])
+def test_real_weights_in_a_complex_context(backend):
+    pytest.importorskip(backend)
+    ctx = sc.Context(backend, "complex64")
+    X = sc.DenseCoordinateSpace((2,), ctx)
+    A = sc.IdentityLinOp(X)
+    x = ctx.asarray([1j, 2.0])
+    loss = spo.least_squares(A, X.zeros(), weights=[2.0, 3.0])
+    value, grad = loss.value_and_grad(x)
+    np.testing.assert_allclose(to_numpy(value), 7.0)
+    np.testing.assert_allclose(to_numpy(grad), [2j, 6.0])
+    with pytest.raises(ValueError, match="positive"):
+        spo.least_squares(A, X.zeros(), weights=[1 + 2j, 3.0])
+
+
+# Dynamo bypasses SpaceCore lookup caches. Keep its warning visible and verify both live values.
+@pytest.mark.filterwarnings("default:Dynamo detected a call to a .*lru_cache.*:UserWarning")
+@sc.use_check_level("none")
+def test_torch_compiled_least_squares_with_live_weights():
+    torch = pytest.importorskip("torch")
+    ctx = sc.Context("torch", "complex64")
+    X = sc.DenseCoordinateSpace((2,), ctx)
+    op = sc.IdentityLinOp(X)
+    x = ctx.asarray([1j, 2.0])
+    target = X.zeros()
+
+    def evaluate(w):
+        return spo.least_squares(op, target, weights=w).value_and_grad(x)
+
+    run = torch.compile(evaluate, fullgraph=True, backend="eager")
+    for w in (torch.tensor([2., 3.]), torch.tensor([1., 4.])):
+        value, grad = run(w)
+        torch.testing.assert_close(value, (w * x.abs().square()).sum() / 2)
+        torch.testing.assert_close(grad, w * x)

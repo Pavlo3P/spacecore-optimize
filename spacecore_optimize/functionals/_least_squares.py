@@ -9,7 +9,7 @@ expansion as a single front door. It returns an existing
 """
 from __future__ import annotations
 
-import numpy as _np
+import math
 from typing import Any
 
 from spacecore import DiagonalLinOp, InnerProductFunctional, LinOp, LinOpQuadraticForm
@@ -70,7 +70,7 @@ def least_squares(
         raise TypeError(f"least_squares requires A to be a LinOp, got {type(A).__name__}.")
 
     scale = float(scale)
-    if not _np.isfinite(scale):
+    if not math.isfinite(scale):
         raise ValueError(f"least_squares requires a finite scale, got {scale}.")
 
     X = A.domain
@@ -79,13 +79,10 @@ def least_squares(
     b = _convert_space_element(Y, b)  # native members pass through untouched
     two_scale = 2.0 * scale
 
-    # Unweighted: Gram A* A, right-hand side A* b, energy <b, b>.
-    if weights is None:
-        gram = A.H @ A
-        rhs = A.H.apply(b)
-        b_energy = Y.inner(b, b)
-    # Weighted: the same with W = diag(w) inserted, after validating w.
-    else:
+    # Use explicit composition because older Dynamo versions cannot trace @ on operators.
+    adjoint, Wb = A.H, b
+    left = adjoint
+    if weights is not None:
         w = ctx.asarray(weights)
         if tuple(w.shape) != tuple(Y.shape):
             raise ValueError(
@@ -94,13 +91,17 @@ def least_squares(
             )
         # Read the values only eagerly: traced or differentiable weights stay on the backend.
         xp = ctx.ops.xp
-        if not ctx.ops.is_tracing() and not bool(xp.all(xp.isfinite(w) & (w > 0))):
-            raise ValueError("least_squares weights must be strictly positive and finite.")
+        if not ctx.ops.is_tracing():
+            # Real weights inherit a complex operator's dtype. Torch cannot order complex arrays.
+            real = xp.real(w)
+            if not bool(xp.all(xp.isfinite(w) & (w == real) & (real > 0))):
+                raise ValueError("least_squares weights must be strictly positive and finite.")
         W = DiagonalLinOp(w, Y, ctx)
-        Wb = W.apply(b)
-        gram = A.H @ W @ A
-        rhs = A.H.apply(Wb)
-        b_energy = Y.inner(b, Wb)
+        left, Wb = left.__matmul__(W), W.apply(b)
+
+    gram = left.__matmul__(A)
+    rhs = adjoint.apply(Wb)
+    b_energy = Y.inner(b, Wb)
 
     # Assemble 1/2 <x, Q x> + <c, x> + a with Q = 2s Gram, c = -2s rhs, a = s energy.
     Q = gram if two_scale == 1.0 else two_scale * gram
