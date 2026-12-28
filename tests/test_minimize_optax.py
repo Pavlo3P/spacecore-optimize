@@ -341,3 +341,32 @@ class TestGuards:
         X, F, _ = euclidean_problem(ctx)
         with pytest.raises(ValueError, match=match):
             spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), **kwargs)
+
+
+def test_factored_start_is_refused():
+    """A factored Hermitian start is refused, alone and inside a tree: optax would update the factors, not the point."""
+    import optax
+
+    ctx = make_ctx("jax", np.complex64, check_level="standard")
+    H = sc.HermitianSpace(2, ctx)
+    factors = (ctx.asarray([[1.0], [0.0]]), ctx.asarray([1.0]).real)
+    x = H.element(factors)
+    with pytest.raises(sc.CapabilityError, match="densify"):
+        spo.minimize_optax(sc.SquaredL2NormFunctional(H), x, optax.sgd(0.1), verbose=0)
+
+    T = sc.TreeSpace({"h": H})
+    F = sc.SquaredL2NormFunctional(T)
+    with pytest.raises(sc.CapabilityError, match="densify"):
+        spo.minimize_optax(F, T.element({"h": factors}), optax.sgd(0.1), verbose=0)
+    dense = spo.minimize_optax(F, T.element({"h": H.densify(x).value}), optax.sgd(0.1), max_iter=1, verbose=0)
+    np.testing.assert_allclose(to_numpy(dense.x_element.value["h"])[0, 0], 0.9, rtol=1e-6)
+
+
+def test_result_outside_the_domain_is_refused():
+    """Noise added entry by entry breaks Hermitian symmetry; the result is checked, not returned as a member."""
+    import optax
+
+    H = sc.HermitianSpace(2, make_ctx("jax", np.complex64, check_level="standard"))
+    noisy = optax.chain(optax.add_noise(eta=1.0, gamma=0.1, key=42), optax.sgd(0.1))
+    with pytest.raises(sc.SpaceValidationError):
+        spo.minimize_optax(sc.SquaredL2NormFunctional(H), H.ones(), noisy, max_iter=1, verbose=0)

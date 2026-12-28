@@ -21,6 +21,12 @@ Requires SpaceCore 0.6.1.
 
 ### Fixed
 
+- `minimize_optax` refuses a factored starting point with `CapabilityError`, alone or as a
+  leaf of a tree. An update of the two factors is not an update of the point, so it used to
+  return a different matrix than the dense start. Call `H.densify(x0)` first.
+- `minimize_optax` checks a finite result as a member of the domain. An optimizer that
+  leaves the space, such as entrywise noise on a Hermitian domain, now raises instead of
+  returning a non-member as an element.
 - Negative entropy and KL divergence are `+inf` off their domain `x >= 0`.
 - `least_squares` validates its weights on the backend, accepts real weights on a complex
   operator, and compiles under `torch.compile`.

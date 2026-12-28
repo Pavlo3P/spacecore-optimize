@@ -13,6 +13,8 @@ from typing import Any, Callable, NamedTuple
 
 import numpy as np
 
+from spacecore import CapabilityError, Factors
+
 from ._common import domain_with_geometry, require_functional
 
 _ROW_FMT = "{i:>7d}  {v:>+18.8e}  {d:>+18.8e}  {g:>18.3e}"
@@ -258,6 +260,12 @@ def minimize_optax(
     verbose = int(verbose)
     # The loop carries raw payloads: x0 is unwrapped once and the result is wrapped once.
     params = X._unwrap(x0)
+    # optax would update the two factors of a low-rank member separately, which is another point.
+    if any(isinstance(leaf, Factors) for leaf in jax.tree.leaves(params, is_leaf=lambda v: isinstance(v, Factors))):
+        raise CapabilityError(
+            "minimize_optax cannot start from a factored element: an update of the factors "
+            "is not an update of the point. Densify x0 first, e.g. H.densify(x0)."
+        )
 
     def project_fn(p: Any) -> Any:
         return p if project is None else X._unwrap(project(X._wrap(p)))
@@ -406,11 +414,12 @@ def minimize_optax(
     nfev = njev = num_iters + 1
     final_value = float(np.real(final.value))
     final_grad_norm = float(final.grad_norm)
-    # The minimizer is taken from the device output, not the host copy, so it
-    # stays on X's backend.
-    x_element = X._wrap(out.state.params)
     # Status 2: diverged; 0: converged; 1: iteration cap.
     finite = bool(np.asarray(result.finite))
+    # The minimizer is taken from the device output, not the host copy, so it stays on
+    # X's backend. A finite result is checked as a member: an optimizer may leave the space.
+    params = out.state.params
+    x_element = X.element(params) if finite else X._wrap(params)
     success = finite and final_grad_norm <= tol
     if not finite:
         status, message = 2, "diverged: value or gradient became nonfinite"
