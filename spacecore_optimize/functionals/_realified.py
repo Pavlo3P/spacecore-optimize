@@ -58,7 +58,7 @@ class RealifiedFunctional(Functional):
     >>> R = spo.realify(F)
     >>> R.domain.shape
     (4,)
-    >>> float(R.value(R.to_real(ctx.asarray([3.0 + 4.0j, 0.0]))))
+    >>> float(R.value(R.to_real(X.element(ctx.asarray([3.0 + 4.0j, 0.0])))))
     12.5
     """
 
@@ -90,20 +90,23 @@ class RealifiedFunctional(Functional):
         self.complex_space = X
 
     def to_real(self, y: Any) -> Any:
-        """Flatten a base-domain element into stacked real coordinates."""
+        """Return the element of the real domain that encodes the base-domain element ``y``."""
         ops = self.ops
         v = self.complex_space.flatten(y)
-        return ops.concatenate([ops.real(v), ops.imag(v)])
+        return self.domain._wrap(ops.concatenate([ops.real(v), ops.imag(v)]))
 
     def from_real(self, w: Any) -> Any:
-        """Rebuild a base-domain element from stacked real coordinates."""
-        m = self.complex_space.size
-        v = w[:m] + 1j * w[m:]
-        return self.complex_space.unflatten(self.complex_space.ctx.asarray(v))
+        """Return the base-domain element that the real-domain element ``w`` encodes."""
+        return self.complex_space._wrap(self._complex_payload(self.domain._unwrap(w)))
+
+    def _complex_payload(self, w: Any) -> Any:
+        """Rebuild the base-domain payload from stacked real coordinates."""
+        X, m = self.complex_space, self.complex_space.size
+        return X._unflatten_core(X.ctx.asarray(w[:m] + 1j * w[m:]))
 
     def _value_core(self, w: Any, *args: Any, **kwargs: Any) -> Any:
         """Return ``base.value`` at the complex element ``w`` encodes."""
-        return self.base.value(self.from_real(w), *args, **kwargs)
+        return self.base._value_core(self._complex_payload(w), *args, **kwargs)
 
     def _grad_core(self, w: Any, *args: Any, **kwargs: Any) -> Any:
         """Return the stacked real gradient ``(Re g_v, Im g_v)``."""
@@ -118,8 +121,8 @@ class RealifiedFunctional(Functional):
         """
         X, ops = self.complex_space, self.ops
         # Evaluate the base at v = a + i b, then stack Re and Im of its coordinate gradient.
-        val, g = self.base.value_and_grad(self.from_real(w), *args, **kwargs)
-        gv = X.flatten(X.riesz(g))
+        val, g = self.base._value_and_grad_core(self._complex_payload(w), *args, **kwargs)
+        gv = X._flatten_core(X._riesz_core(g))
         return val, ops.concatenate([ops.real(gv), ops.imag(gv)])
 
     def _convert(self, new_ctx: Context) -> "RealifiedFunctional":

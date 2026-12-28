@@ -92,7 +92,7 @@ class SpectralFunctional(_CoordinateFunctional[Domain]):
     >>> X = sc.HermitianSpace(2, ctx=ctx)
     >>> S = spo.eigenvalue_space(X)
     >>> vn = spo.SpectralFunctional(X, spo.NegativeEntropyFunctional(S))
-    >>> rho = ctx.asarray([[0.5, 0.0], [0.0, 0.5]])   # maximally mixed state
+    >>> rho = X.element(ctx.asarray([[0.5, 0.0], [0.0, 0.5]]))   # maximally mixed state
     >>> float(vn.value(rho))                          # -log 2, i.e. sum p log p
     -0.6931471805599453
     """
@@ -138,13 +138,13 @@ class SpectralFunctional(_CoordinateFunctional[Domain]):
 
     def _value_core(self, x: Any) -> Any:
         """Return ``f(lambda(x))``."""
-        return self.base.value(cast(Any, self.domain).spectrum(x))
+        return self.base._value_core(cast(Any, self.domain)._spectrum_core(x))
 
     def _coordinate_grad(self, x: Any) -> Any:
         """Return the spectral gradient (Lewis, "Derivatives of Spectral Functions", Thm 1.1)."""
         domain = cast(Any, self.domain)
-        eigvals, frame = domain.spectral_decompose(x)
-        return domain.from_spectrum(self.base.grad(eigvals), frame)
+        eigvals, frame = domain._spectral_decompose_core(x)
+        return domain._from_spectrum_core(self.base._grad_core(eigvals), frame)
 
 def spectralize(
     dom: Domain,
@@ -179,7 +179,7 @@ def spectralize(
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.HermitianSpace(2, ctx=ctx)
     >>> vn = spo.spectralize(X, spo.NegativeEntropyFunctional)   # negative von Neumann entropy
-    >>> float(vn.value(ctx.asarray([[0.5, 0.0], [0.0, 0.5]])))
+    >>> float(vn.value(X.element(ctx.asarray([[0.5, 0.0], [0.0, 0.5]]))))
     -0.6931471805599453
     """
     base = make_base(eigenvalue_space(dom, check_level=check_level))
@@ -216,7 +216,7 @@ def NuclearNormFunctional(
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.HermitianSpace(2, ctx=ctx)
     >>> f = spo.NuclearNormFunctional(X)
-    >>> float(f.value(ctx.asarray([[2.0, 0.0], [0.0, -3.0]])))
+    >>> float(f.value(X.element(ctx.asarray([[2.0, 0.0], [0.0, -3.0]]))))
     5.0
     """
     return spectralize(

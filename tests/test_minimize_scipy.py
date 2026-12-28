@@ -8,7 +8,6 @@ forwarded callable/string); and ``**kw`` forwarding (``bounds``, ``method``).
 from __future__ import annotations
 
 import numpy as np
-import optree
 import pytest
 
 import spacecore as sc
@@ -28,6 +27,7 @@ class TestConvergence:
         result = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12, "ftol": 1e-15})
 
         assert bool(result.success)
+        assert isinstance(result.x_element, sc.Element) and result.x_element.space == X
         atol = 1e-5 if backend_name == "numpy" else 1e-3
         np.testing.assert_allclose(to_numpy(result.x_element), x_star, atol=atol)
 
@@ -43,16 +43,15 @@ class TestConvergence:
     def test_tree_space_roundtrip(self):
         """Structured (tree) elements flatten/unflatten transparently."""
         ctx = make_ctx("numpy", np.float64)
-        treedef = optree.tree_structure((0, 0))
         Xa = sc.DenseCoordinateSpace((2,), ctx)
         Xb = sc.DenseCoordinateSpace((1,), ctx)
-        X = sc.TreeSpace(treedef, (Xa, Xb), ctx=ctx)
+        X = sc.TreeSpace((Xa, Xb), ctx=ctx)
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
-        x0 = (ctx.asarray([3.0, -1.0]), ctx.asarray([2.0]))
+        x0 = X.element((ctx.asarray([3.0, -1.0]), ctx.asarray([2.0])))
 
         result = spo.minimize_scipy(F, x0, options={"gtol": 1e-10})
 
-        assert isinstance(result.x_element, tuple) and len(result.x_element) == 2
+        assert isinstance(result.x_element.value, tuple) and len(result.x_element.value) == 2
         np.testing.assert_allclose(to_numpy(X.flatten(result.x_element)), 0.0, atol=1e-6)
 
 
@@ -94,7 +93,7 @@ class TestJacPolicy:
 
         def manual_jac(v):
             x = X.unflatten(ctx.asarray(np.asarray(v)))
-            return np.asarray(X.flatten(X.riesz(F.grad(x))), dtype=np.float64)
+            return np.asarray(X.riesz(F.grad(x)), dtype=np.float64)
 
         auto = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-12})
         manual = spo.minimize_scipy(F, X.zeros(), jac=manual_jac, options={"gtol": 1e-12})

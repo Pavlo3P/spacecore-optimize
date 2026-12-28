@@ -11,7 +11,6 @@ four-column history, the guarantee that
 from __future__ import annotations
 
 import numpy as np
-import optree
 import pytest
 
 import spacecore as sc
@@ -76,6 +75,7 @@ class TestConvergence:
         # (adam does no line search, so n_linesearch_steps is 0).
         assert res.n_linesearch_steps == 0
         assert res.nfev == res.njev == res.num_iters + 1
+        assert isinstance(res.x_element, sc.Element) and res.x_element.space == X
         np.testing.assert_allclose(to_numpy(res.x_element), x_star, atol=1e-2)
 
     def test_x_element_stays_on_the_jax_backend(self):
@@ -113,32 +113,30 @@ class TestConvergence:
         import optax
 
         ctx = _jax_ctx()
-        treedef = optree.tree_structure((0, 0))
         Xa = sc.DenseCoordinateSpace((2,), ctx)
         Xb = sc.DenseCoordinateSpace((1,), ctx)
-        X = sc.TreeSpace(treedef, (Xa, Xb), ctx=ctx)
+        X = sc.TreeSpace((Xa, Xb), ctx=ctx)
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
-        x0 = (ctx.asarray([3.0, -1.0]), ctx.asarray([2.0]))
+        x0 = X.element((ctx.asarray([3.0, -1.0]), ctx.asarray([2.0])))
 
         res = spo.minimize_optax(F, x0, optax.sgd(0.2), max_iter=500, tol=1e-4, verbose=0)
 
         # x_element is a bound domain element (not the raw optimizer pytree).
-        assert isinstance(res.x_element, sc.TreeElement)
-        X.check_member(res.x_element)
+        assert isinstance(res.x_element, sc.Element)
+        X.check_member(res.x_element.value)
         np.testing.assert_allclose(to_numpy(X.flatten(res.x_element)), 0.0, atol=1e-3)
 
     def test_tree_element_x0_is_normalized(self):
-        """A bound ``TreeElement`` x0 is normalized so apply_updates does not collide."""
+        """A tree element x0 is normalized so apply_updates does not collide."""
         import optax
 
         ctx = _jax_ctx()
-        treedef = optree.tree_structure((0, 0))
         Xa = sc.DenseCoordinateSpace((2,), ctx)
         Xb = sc.DenseCoordinateSpace((1,), ctx)
-        X = sc.TreeSpace(treedef, (Xa, Xb), ctx=ctx)
+        X = sc.TreeSpace((Xa, Xb), ctx=ctx)
         F = sc.LinOpQuadraticForm(sc.IdentityLinOp(X, ctx))
         x0 = X.element((ctx.asarray([3.0, -1.0]), ctx.asarray([2.0])))
-        assert isinstance(x0, sc.TreeElement)
+        assert isinstance(x0, sc.Element)
 
         res = spo.minimize_optax(F, x0, optax.sgd(0.2), max_iter=200, tol=1e-4, verbose=0)
 
@@ -165,7 +163,7 @@ class TestStopReasons:
 
         ctx = _jax_ctx()
         X, F, _ = euclidean_problem(ctx)
-        x0 = ctx.asarray([0.3, -0.7])
+        x0 = X.element(ctx.asarray([0.3, -0.7]))
         res = spo.minimize_optax(F, x0, optax.adam(1e-1), max_iter=0, tol=1e-6, verbose=0)
 
         assert res.num_iters == 0
@@ -219,7 +217,7 @@ class TestProject:
         ctx = _jax_ctx()
         X, F, _ = weighted_problem(ctx)
         # Retraction pins the third coordinate to zero after every update.
-        project = lambda p: p.at[2].set(0.0)  # noqa: E731
+        project = lambda p: X.element(p.value.at[2].set(0.0))  # noqa: E731
         res = spo.minimize_optax(
             F, X.zeros(), optax.adam(5e-2), max_iter=200, tol=1e-8, project=project, verbose=0
         )

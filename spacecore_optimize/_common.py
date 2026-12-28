@@ -13,8 +13,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from spacecore import Functional
+from spacecore import Element, Functional
 from spacecore import InnerProductSpace
+
+
+def element_in(X: Any, x: Any) -> Any:
+    """Return the element ``x`` in the context of ``X``; anything else is left for ``X`` to refuse."""
+    if not isinstance(x, Element) or x.space.ctx == X.ctx:
+        return x
+    return x.space.convert_element(x, X.ctx)
 
 
 def require_functional(F: Any, fname: str) -> Functional:

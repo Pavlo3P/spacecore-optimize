@@ -37,7 +37,7 @@ class HuberFunctional(_CoordinateFunctional[Domain]):
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> f = spo.HuberFunctional(X, 1.0)
-    >>> float(f.value(ctx.asarray([0.5, 3.0])))  # 0.125 + (3 - 0.5)
+    >>> float(f.value(X.element(ctx.asarray([0.5, 3.0]))))  # 0.125 + (3 - 0.5)
     2.625
     """
 

@@ -120,7 +120,7 @@ def test_require_functional_passes_through(ctx):
 
 def test_coordinate_gradient_centralizes_riesz(ctx):
     X, F, _ = euclidean_problem(ctx)
-    x = ctx.asarray([1.0, 2.0])
+    x = X.element(ctx.asarray([1.0, 2.0]))
     np.testing.assert_array_equal(
         np.asarray(coordinate_gradient(F, X, x)),
         np.asarray(X.riesz(F.grad(x))),

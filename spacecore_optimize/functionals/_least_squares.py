@@ -13,7 +13,8 @@ import math
 from typing import Any
 
 from spacecore import DiagonalLinOp, InnerProductFunctional, LinOp, LinOpQuadraticForm
-from spacecore.functional._linear import _convert_space_element
+
+from .._common import element_in
 
 
 def least_squares(
@@ -38,8 +39,8 @@ def least_squares(
     ----------
     A : LinOp
         Forward operator ``X -> Y``.
-    b : array-like
-        Observation in ``A.codomain``.
+    b : Element
+        Observation, an element of ``A.codomain``.
     weights : array-like or None, optional
         Positive diagonal residual weights ``w``, giving ``scale <r, diag(w) r>``.
     scale : float, optional
@@ -61,8 +62,8 @@ def least_squares(
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> Y = sc.DenseCoordinateSpace((2,), ctx)
     >>> A = sc.DenseLinOp(ctx.asarray([[1.0, 0.0], [0.0, 2.0]]), X, Y, ctx)
-    >>> f = spo.least_squares(A, ctx.asarray([1.0, 4.0]))
-    >>> float(f.value(ctx.asarray([1.0, 2.0])))
+    >>> f = spo.least_squares(A, Y.element(ctx.asarray([1.0, 4.0])))
+    >>> float(f.value(X.element(ctx.asarray([1.0, 2.0]))))
     0.0
     """
     # Validate A and scale.
@@ -76,7 +77,7 @@ def least_squares(
     X = A.domain
     Y = A.codomain
     ctx = A.ctx
-    b = _convert_space_element(Y, b)  # native members pass through untouched
+    b = element_in(Y, b)
     two_scale = 2.0 * scale
 
     # Use explicit composition because older Dynamo versions cannot trace @ on operators.

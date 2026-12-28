@@ -10,5 +10,5 @@ def test_readme_example_runs():
     code = re.search(r"```python\n(.*?)```", readme, re.S).group(1)
     scope: dict = {}
     exec(code, scope)
-    expected = np.linalg.lstsq(np.asarray(scope["A"].A), np.asarray(scope["b"]), rcond=None)[0]
-    np.testing.assert_allclose(np.asarray(scope["x"]), expected, atol=1e-6)
+    expected = np.linalg.lstsq(np.asarray(scope["A"].A), np.asarray(scope["b"].value), rcond=None)[0]
+    np.testing.assert_allclose(np.asarray(scope["x"].value), expected, atol=1e-6)

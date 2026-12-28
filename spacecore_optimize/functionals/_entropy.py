@@ -11,8 +11,9 @@ from typing import Any, cast
 
 from spacecore import CheckLevel, Context
 from spacecore.functional._base import Domain
-from spacecore.functional._linear import _convert_space_element
 from spacecore.functional.tools._coordinate import _CoordinateFunctional
+
+from .._common import element_in
 
 
 class NegativeEntropyFunctional(_CoordinateFunctional[Domain]):
@@ -36,9 +37,9 @@ class NegativeEntropyFunctional(_CoordinateFunctional[Domain]):
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> f = spo.NegativeEntropyFunctional(X)
-    >>> float(f.value(ctx.asarray([1.0, 1.0])))
+    >>> float(f.value(X.element(ctx.asarray([1.0, 1.0]))))
     0.0
-    >>> np.asarray(f.grad(ctx.asarray([1.0, 1.0])))  # log(x) + 1
+    >>> f.grad(X.element(ctx.asarray([1.0, 1.0]))).value  # log(x) + 1
     array([1., 1.])
     """
 
@@ -76,8 +77,8 @@ class KLDivergenceFunctional(_CoordinateFunctional[Domain]):
 
     Parameters
     ----------
-    target : array-like
-        Target ``t`` in ``dom``, strictly positive.
+    target : Element
+        Target ``t``, an element of ``dom``, strictly positive.
     dom : Space
         Domain.
     ctx : Context, str, or None, optional
@@ -92,14 +93,14 @@ class KLDivergenceFunctional(_CoordinateFunctional[Domain]):
     >>> import spacecore_optimize as spo
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
-    >>> f = spo.KLDivergenceFunctional(ctx.asarray([1.0, 1.0]), X)
-    >>> float(f.value(ctx.asarray([1.0, 1.0])))  # zero divergence at x == target
+    >>> f = spo.KLDivergenceFunctional(X.element(ctx.asarray([1.0, 1.0])), X)
+    >>> float(f.value(X.element(ctx.asarray([1.0, 1.0]))))  # zero divergence at x == target
     0.0
-    >>> np.asarray(f.grad(ctx.asarray([1.0, 1.0])))  # log(x / t) + 1
+    >>> f.grad(X.element(ctx.asarray([1.0, 1.0]))).value  # log(x / t) + 1
     array([1., 1.])
     """
 
-    _fields = ("target:_target", "dom", "ctx")
+    _fields = ("target", "dom", "ctx")
     _dynamic = ("target",)
 
     def __init__(
@@ -110,15 +111,13 @@ class KLDivergenceFunctional(_CoordinateFunctional[Domain]):
         check_level: CheckLevel | None = None,
     ) -> None:
         super().__init__(dom, ctx, check_level=check_level)
-        # Store the target on the functional's backend and check it belongs.
-        self._target = _convert_space_element(self.domain, target)
-        if self._checks_at_least("standard"):
-            self.domain._check_member(self._target)
+        # Store the target's payload on the functional's backend.
+        self._target = self.domain._unwrap(element_in(self.domain, target), self.check_level != "none")
 
     @property
     def target(self) -> Any:
         """Stored reference element ``t``."""
-        return self._target
+        return self.domain._wrap(self._target)
 
     def _value_core(self, x: Any) -> Any:
         """Return ``sum_i x_i log(x_i / t_i)`` with ``0 log 0 = 0``."""

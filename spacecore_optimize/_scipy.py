@@ -19,9 +19,9 @@ from ._common import (
 )
 
 
-def _flat_host(X: Any, element: Any) -> np.ndarray:
-    """Return ``element`` of ``X`` as a flat host ``float64`` array for SciPy."""
-    return np.asarray(X.flatten(element), dtype=np.float64).reshape(-1)
+def _flat_host(flat: Any) -> np.ndarray:
+    """Return flat backend coordinates as a host ``float64`` array for SciPy."""
+    return np.asarray(flat, dtype=np.float64).reshape(-1)
 
 
 def _reject_args(kw: dict, fname: str) -> None:
@@ -51,7 +51,8 @@ def _make_value_and_grad(F: Any, X: Any):
 
     def jac(v: np.ndarray) -> np.ndarray:
         x = X.unflatten(ctx.asarray(np.asarray(v)))
-        return _flat_host(X, coordinate_gradient(F, X, x))
+        # The differential is a raw covector in the layout of X, not an element.
+        return _flat_host(X._flatten_core(coordinate_gradient(F, X, x)))
 
     return fun, jac
 
@@ -74,8 +75,8 @@ def minimize_scipy(
     ----------
     F : Functional
         Objective on a real inner-product space ``X = F.domain``.
-    x0 : array-like
-        Initial guess in ``F.domain``.
+    x0 : Element
+        Initial guess, an element of ``F.domain``.
     method : str, optional
         SciPy method; ``"L-BFGS-B"`` by default.
     jac : bool, str, callable, or None, optional
@@ -113,12 +114,12 @@ def minimize_scipy(
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> Q = sc.DenseLinOp(ctx.asarray([[3.0, 0.0], [0.0, 1.0]]), X, X, ctx)
-    >>> linear = sc.InnerProductFunctional(ctx.asarray([-3.0, -2.0]), X)
+    >>> linear = sc.InnerProductFunctional(X.element(ctx.asarray([-3.0, -2.0])), X)
     >>> F = sc.LinOpQuadraticForm(Q, linear)
     >>> result = spo.minimize_scipy(F, X.zeros(), options={"gtol": 1e-10})
     >>> bool(result.success)
     True
-    >>> np.allclose(np.asarray(result.x_element), [1.0, 2.0])
+    >>> np.allclose(result.x_element.value, [1.0, 2.0])
     True
     """
     import scipy.optimize as sopt
@@ -147,7 +148,7 @@ def minimize_scipy(
         jac_arg = jac
 
     # Minimize on flat coordinates; also return the minimizer as an element of X.
-    x0_flat = _flat_host(X, x0)
+    x0_flat = _flat_host(X.flatten(x0))
     result = sopt.minimize(fun, x0_flat, method=method, jac=jac_arg, **kw)
     result.x_element = X.unflatten(X.ctx.asarray(np.asarray(result.x)))
     return result
@@ -164,10 +165,10 @@ def line_search_scipy(F: Any, x: Any, d: Any, **kw: Any) -> Any:
     ----------
     F : Functional
         Objective on a real inner-product space ``X = F.domain``.
-    x : array-like
-        Current iterate in ``F.domain``.
-    d : array-like
-        Search direction; the new iterate is ``x + alpha * d``.
+    x : Element
+        Current iterate, an element of ``F.domain``.
+    d : Element
+        Search direction, an element of ``F.domain``; the new iterate is ``x + alpha * d``.
     **kw
         Forwarded to SciPy (``gfk``, ``c1``, ``c2``, ``amax``, ...). ``args`` is not supported.
 
@@ -195,7 +196,7 @@ def line_search_scipy(F: Any, x: Any, d: Any, **kw: Any) -> Any:
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> Q = sc.DenseLinOp(ctx.asarray([[3.0, 0.0], [0.0, 1.0]]), X, X, ctx)
     >>> F = sc.LinOpQuadraticForm(Q)
-    >>> x = ctx.asarray([1.0, 1.0])
+    >>> x = X.element(ctx.asarray([1.0, 1.0]))
     >>> d = X.scale(-1.0, F.grad(x))
     >>> alpha = spo.line_search_scipy(F, x, d)[0]
     >>> bool(alpha > 0.0)
@@ -211,6 +212,6 @@ def line_search_scipy(F: Any, x: Any, d: Any, **kw: Any) -> Any:
 
     # SciPy's line search on the flat coordinates of x and the direction d.
     fun, jac = _make_value_and_grad(F, X)
-    xk = _flat_host(X, x)
-    pk = _flat_host(X, d)
+    xk = _flat_host(X.flatten(x))
+    pk = _flat_host(X.flatten(d))
     return sopt.line_search(fun, jac, xk, pk, **kw)
