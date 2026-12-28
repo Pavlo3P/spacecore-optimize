@@ -33,7 +33,7 @@ def test_returns_scipy_six_tuple(ctx):
 
 def test_descent_step_decreases_objective_euclidean(ctx):
     X, F, _ = euclidean_problem(ctx)
-    x = ctx.asarray([0.0, 0.0])
+    x = X.element(ctx.asarray([0.0, 0.0]))
     d = X.scale(-1.0, F.grad(x))
     fun = flat_fun(F, X)
 
@@ -47,7 +47,7 @@ def test_descent_step_decreases_objective_euclidean(ctx):
 def test_descent_step_decreases_objective_weighted(ctx):
     """On a weighted space the riesz slope keeps the Wolfe test correct."""
     X, F, _ = weighted_problem(ctx)
-    x = ctx.asarray([0.5, -2.0, 1.5])
+    x = X.element(ctx.asarray([0.5, -2.0, 1.5]))
     # natural (metric) steepest descent: d = -F.grad(x)
     d = X.scale(-1.0, F.grad(x))
     fun = flat_fun(F, X)
@@ -67,7 +67,7 @@ def test_reported_values_match_the_objective(ctx):
     adapter's own contract rather than that internal field.)
     """
     X, F, _ = weighted_problem(ctx)
-    x = ctx.asarray([0.5, -2.0, 1.5])
+    x = X.element(ctx.asarray([0.5, -2.0, 1.5]))
     d = X.scale(-1.0, F.grad(x))
 
     alpha, _fc, _gc, new_fval, old_fval, _new_slope = spo.line_search_scipy(F, x, d)
@@ -81,7 +81,7 @@ def test_reported_values_match_the_objective(ctx):
 def test_ascent_direction_returns_no_step(ctx):
     """An ascent direction fails the Wolfe conditions; alpha is None."""
     X, F, _ = euclidean_problem(ctx)
-    x = ctx.asarray([0.0, 0.0])
+    x = X.element(ctx.asarray([0.0, 0.0]))
     d = F.grad(x)  # +gradient is an ascent direction
 
     alpha = spo.line_search_scipy(F, x, d)[0]

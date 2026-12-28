@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spacecore import CheckLevel, Context, checked_method
+from spacecore import CheckLevel, Context
 from spacecore.functional._base import Domain
 from spacecore.functional.tools._coordinate import _CoordinateFunctional
 
@@ -37,7 +37,7 @@ class HuberFunctional(_CoordinateFunctional[Domain]):
     >>> ctx = sc.Context(sc.NumpyOps(), dtype=np.float64)
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> f = spo.HuberFunctional(X, 1.0)
-    >>> float(f.value(ctx.asarray([0.5, 3.0])))  # 0.125 + (3 - 0.5)
+    >>> float(f.value(X.element(ctx.asarray([0.5, 3.0]))))  # 0.125 + (3 - 0.5)
     2.625
     """
 
@@ -57,8 +57,7 @@ class HuberFunctional(_CoordinateFunctional[Domain]):
             raise ValueError(f"HuberFunctional requires a finite delta > 0, got {delta}.")
         self.delta = delta
 
-    @checked_method(in_space="domain", out_space="codomain")
-    def value(self, x: Any) -> Any:
+    def _value_core(self, x: Any) -> Any:
         """Return ``sum_i h_delta(x_i)``."""
         # Quadratic inside |x| <= delta, linear outside.
         o = self.ops

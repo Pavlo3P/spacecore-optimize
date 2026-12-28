@@ -10,7 +10,7 @@ on a non-Euclidean geometry the Riesz gradient ``F.grad(x)`` is not the coordina
 derivative.
 
 Install with ``pip install spacecore-optimize`` (add ``[optax]`` for
-:func:`~spacecore_optimize.minimize_optax`). Requires SpaceCore 0.5.0 or later.
+:func:`~spacecore_optimize.minimize_optax`). Requires SpaceCore 0.6.1 or later.
 
 .. code-block:: python
 
@@ -23,7 +23,7 @@ Install with ``pip install spacecore-optimize`` (add ``[optax]`` for
    Y = sc.DenseCoordinateSpace((5,), ctx)
    rng = np.random.default_rng(0)
    A = sc.DenseLinOp(ctx.asarray(rng.standard_normal((5, 3))), X, Y, ctx)
-   b = ctx.asarray(rng.standard_normal(5))
+   b = Y.element(ctx.asarray(rng.standard_normal(5)))
 
    F = spo.least_squares(A, b)
    x = spo.minimize_scipy(F, X.zeros()).x_element

@@ -16,7 +16,7 @@ pip install spacecore-optimize            # SciPy adapters and functionals
 pip install "spacecore-optimize[optax]"   # plus minimize_optax (JAX backend)
 ```
 
-Requires Python 3.11+ and SpaceCore 0.5.0+.
+Requires Python 3.11+ and SpaceCore 0.6.1+.
 
 ## Example
 
@@ -32,7 +32,7 @@ X = sc.DenseCoordinateSpace((3,), ctx, geometry=sc.WeightedInnerProduct(ctx.asar
 Y = sc.DenseCoordinateSpace((5,), ctx)
 rng = np.random.default_rng(0)
 A = sc.DenseLinOp(ctx.asarray(rng.standard_normal((5, 3))), X, Y, ctx)
-b = ctx.asarray(rng.standard_normal(5))
+b = Y.element(ctx.asarray(rng.standard_normal(5)))
 
 F = spo.least_squares(A, b)                 # 1/2 ||A x - b||^2
 result = spo.minimize_scipy(F, X.zeros())   # scipy.optimize.minimize, L-BFGS-B

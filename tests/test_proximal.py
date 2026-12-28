@@ -53,15 +53,15 @@ class TestGeneralizedShrinkage:
     def test_data_step_weight_cancels(self, numpy_ctx):
         # With lam = 0 the minimizer is x0 - c / (2 eps), independent of weights.
         X = _weighted_space(numpy_ctx, [2.0, 5.0, 11.0])
-        c = numpy_ctx.asarray([1.0, 2.0, 3.0])
-        x0 = numpy_ctx.asarray([0.5, -1.0, 4.0])
+        c = X.element(numpy_ctx.asarray([1.0, 2.0, 3.0]))
+        x0 = X.element(numpy_ctx.asarray([0.5, -1.0, 4.0]))
         out = spo.generalized_shrinkage(X, c=c, x0=x0, eps=0.5, lam=0.0)
         expected = to_numpy(x0) - to_numpy(c) / (2 * 0.5)
         np.testing.assert_allclose(to_numpy(out), expected)
 
     def test_euclidean_soft_threshold(self, numpy_ctx):
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        x0 = numpy_ctx.asarray([-3.0, 0.4, 2.0])
+        x0 = X.element(numpy_ctx.asarray([-3.0, 0.4, 2.0]))
         c = X.zeros()
         out = spo.generalized_shrinkage(X, c=c, x0=x0, eps=0.5, lam=1.0)
         # tau = lam / (2 eps) = 1.0
@@ -70,7 +70,7 @@ class TestGeneralizedShrinkage:
     def test_weighted_threshold_is_lam_over_2_eps_w(self, numpy_ctx):
         w = np.array([2.0, 5.0, 11.0])
         X = _weighted_space(numpy_ctx, w)
-        x0 = numpy_ctx.asarray([-3.0, 0.4, 2.0])
+        x0 = X.element(numpy_ctx.asarray([-3.0, 0.4, 2.0]))
         c = X.zeros()
         eps, lam = 0.5, 1.0
         out = spo.generalized_shrinkage(X, c=c, x0=x0, eps=eps, lam=lam)
@@ -79,7 +79,7 @@ class TestGeneralizedShrinkage:
 
     def test_nonneg_projection(self, numpy_ctx):
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        x0 = numpy_ctx.asarray([-3.0, 0.4, 2.0])
+        x0 = X.element(numpy_ctx.asarray([-3.0, 0.4, 2.0]))
         c = X.zeros()
         out = spo.generalized_shrinkage(X, c=c, x0=x0, eps=0.5, lam=0.0, nonneg=True)
         np.testing.assert_allclose(to_numpy(out), np.maximum(to_numpy(x0), 0.0))
@@ -87,7 +87,7 @@ class TestGeneralizedShrinkage:
     def test_nonneg_with_l1(self, numpy_ctx):
         w = np.array([2.0, 5.0, 11.0])
         X = _weighted_space(numpy_ctx, w)
-        x0 = numpy_ctx.asarray([3.0, 0.05, -2.0])
+        x0 = X.element(numpy_ctx.asarray([3.0, 0.05, -2.0]))
         c = X.zeros()
         eps, lam = 0.5, 1.0
         out = spo.generalized_shrinkage(X, c=c, x0=x0, eps=eps, lam=lam, nonneg=True)
@@ -143,12 +143,12 @@ class TestNonDiagonalRaises:
     def test_prox_l1_raises(self, numpy_ctx):
         X = self._full_metric_space(numpy_ctx)
         with pytest.raises(ValueError, match="not diagonal"):
-            spo.prox_l1(numpy_ctx.asarray([1.0, 2.0, 3.0]), 0.5, X)
+            spo.prox_l1(X.element(numpy_ctx.asarray([1.0, 2.0, 3.0])), 0.5, X)
 
     def test_project_nonneg_raises(self, numpy_ctx):
         X = self._full_metric_space(numpy_ctx)
         with pytest.raises(ValueError, match="not diagonal"):
-            spo.project_nonneg(numpy_ctx.asarray([1.0, 2.0, 3.0]), X)
+            spo.project_nonneg(X.element(numpy_ctx.asarray([1.0, 2.0, 3.0])), X)
 
 
 # ---------------------------------------------------------------------------
@@ -157,14 +157,14 @@ class TestNonDiagonalRaises:
 class TestWrappers:
     def test_prox_l1_euclidean(self, numpy_ctx):
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         out = spo.prox_l1(v, 1.0, X)
         np.testing.assert_allclose(to_numpy(out), _soft_threshold(to_numpy(v), 1.0))
 
     def test_prox_l1_weighted_threshold(self, numpy_ctx):
         w = np.array([2.0, 5.0, 11.0])
         X = _weighted_space(numpy_ctx, w)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         out = spo.prox_l1(v, 1.0, X)
         np.testing.assert_allclose(to_numpy(out), _soft_threshold(to_numpy(v), 1.0 / w))
 
@@ -172,7 +172,7 @@ class TestWrappers:
         # prox_l1(v, t) minimizes 1/2 ||x - v||^2_X + t ||x||_1.
         w = np.array([2.0, 5.0, 11.0])
         X = _weighted_space(numpy_ctx, w)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         t = 1.3
         out = to_numpy(spo.prox_l1(v, t, X))
 
@@ -189,20 +189,20 @@ class TestWrappers:
     @pytest.mark.parametrize("t", [0.0, 0.5, 3.0])
     def test_prox_l2sq_is_shrinkage(self, numpy_ctx, t):
         X = _weighted_space(numpy_ctx, [2.0, 5.0, 11.0])
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         out = spo.prox_l2sq(v, t, X)
         np.testing.assert_allclose(to_numpy(out), to_numpy(v) / (1.0 + t))
 
     def test_project_nonneg(self, numpy_ctx):
         X = _weighted_space(numpy_ctx, [2.0, 5.0, 11.0])
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         out = spo.project_nonneg(v, X)
         np.testing.assert_allclose(to_numpy(out), np.maximum(to_numpy(v), 0.0))
 
     def test_wrappers_reject_negative_step_nonneg(self, numpy_ctx):
         """The step guard runs before the constrained branch too."""
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        v = numpy_ctx.asarray([1.0, 2.0, 3.0])
+        v = X.element(numpy_ctx.asarray([1.0, 2.0, 3.0]))
         with pytest.raises(ValueError):
             spo.prox_l1(v, -1.0, X, nonneg=True)
         with pytest.raises(ValueError):
@@ -210,7 +210,7 @@ class TestWrappers:
 
     def test_wrappers_reject_negative_step(self, numpy_ctx):
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        v = numpy_ctx.asarray([1.0, 2.0, 3.0])
+        v = X.element(numpy_ctx.asarray([1.0, 2.0, 3.0]))
         with pytest.raises(ValueError):
             spo.prox_l1(v, -1.0, X)
         with pytest.raises(ValueError):
@@ -218,18 +218,20 @@ class TestWrappers:
 
     def test_wrappers_reject_non_finite_step(self, numpy_ctx):
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
-        v = numpy_ctx.asarray([1.0, 2.0, 3.0])
+        v = X.element(numpy_ctx.asarray([1.0, 2.0, 3.0]))
         with pytest.raises(ValueError):
             spo.prox_l1(v, float("nan"), X)
 
-    def test_wrong_shape_v_names_the_caller_argument(self, numpy_ctx):
-        # The diagnostic should mention ``v`` (the wrapper argument), not an
-        # internal ``c``/``x0`` forwarded into the primitive.
+    def test_wrong_shape_v_is_refused(self, numpy_ctx):
+        # A wrong-shape ``v`` is rejected by element construction, and a raw
+        # array by the ownership check, before any arithmetic.
         X = sc.DenseCoordinateSpace((3,), numpy_ctx)
         bad = numpy_ctx.asarray([1.0, 2.0])
-        with pytest.raises(ValueError, match="prox_l2sq v"):
+        with pytest.raises(sc.SpaceValidationError):
+            X.element(bad)
+        with pytest.raises(sc.SpaceValidationError):
             spo.prox_l2sq(bad, 1.0, X)
-        with pytest.raises(ValueError, match="prox_l1 v"):
+        with pytest.raises(sc.SpaceValidationError):
             spo.prox_l1(bad, 1.0, X)
 
 
@@ -260,7 +262,7 @@ class TestNonnegativeWrappers:
 
     def test_prox_l1_nonneg_is_the_constrained_minimizer(self, numpy_ctx):
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         t = 1.3
         out = to_numpy(spo.prox_l1(v, t, X, nonneg=True))
         assert np.all(out >= 0.0)
@@ -273,7 +275,7 @@ class TestNonnegativeWrappers:
 
     def test_prox_l2sq_nonneg_is_the_constrained_minimizer(self, numpy_ctx):
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         t = 1.3
         out = to_numpy(spo.prox_l2sq(v, t, X, nonneg=True))
         assert np.all(out >= 0.0)
@@ -287,7 +289,7 @@ class TestNonnegativeWrappers:
     def test_prox_l1_nonneg_uses_the_metric_aware_one_sided_threshold(self, numpy_ctx):
         """On the orthant ``||x||_1`` is linear, giving ``max(v - t/w, 0)``."""
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         t = 1.3
         np.testing.assert_allclose(
             to_numpy(spo.prox_l1(v, t, X, nonneg=True)),
@@ -296,7 +298,7 @@ class TestNonnegativeWrappers:
 
     def test_prox_l2sq_nonneg_is_clipped_shrinkage(self, numpy_ctx):
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         t = 1.3
         np.testing.assert_allclose(
             to_numpy(spo.prox_l2sq(v, t, X, nonneg=True)),
@@ -315,7 +317,7 @@ class TestNonnegativeWrappers:
         X = self._space(numpy_ctx)
         rng = np.random.default_rng(3)
         for _ in range(50):
-            v = numpy_ctx.asarray(rng.normal(scale=3.0, size=3))
+            v = X.element(numpy_ctx.asarray(rng.normal(scale=3.0, size=3)))
             t = float(rng.uniform(0.0, 4.0))
             np.testing.assert_allclose(
                 np.maximum(to_numpy(prox(v, t, X)), 0.0),
@@ -325,7 +327,7 @@ class TestNonnegativeWrappers:
     @pytest.mark.parametrize("prox", [spo.prox_l1, spo.prox_l2sq], ids=["l1", "l2sq"])
     def test_zero_step_degenerates_to_projection(self, numpy_ctx, prox):
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         np.testing.assert_allclose(
             to_numpy(prox(v, 0.0, X, nonneg=True)), to_numpy(spo.project_nonneg(v, X))
         )
@@ -334,7 +336,7 @@ class TestNonnegativeWrappers:
     def test_default_is_unconstrained(self, numpy_ctx, prox):
         """``nonneg`` defaults to ``False``; existing callers are unaffected."""
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         np.testing.assert_allclose(
             to_numpy(prox(v, 1.3, X)), to_numpy(prox(v, 1.3, X, nonneg=False))
         )
@@ -344,7 +346,7 @@ class TestNonnegativeWrappers:
     def test_nonneg_is_keyword_only(self, numpy_ctx, prox):
         """Guards the signature: a positional fourth argument must not bind it."""
         X = self._space(numpy_ctx)
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         with pytest.raises(TypeError):
             prox(v, 1.3, X, True)
 
@@ -352,7 +354,7 @@ class TestNonnegativeWrappers:
     def test_nonneg_rejects_complex_spaces(self, numpy_complex_ctx, prox):
         """``x >= 0`` is undefined on a complex space; the primitive's guard applies."""
         X = sc.DenseCoordinateSpace((3,), numpy_complex_ctx)
-        v = numpy_complex_ctx.asarray([1 + 1j, -2 + 0j, 0.5 - 1j])
+        v = X.element(numpy_complex_ctx.asarray([1 + 1j, -2 + 0j, 0.5 - 1j]))
         with pytest.raises(ValueError, match="real spaces only"):
             prox(v, 1.3, X, nonneg=True)
 
@@ -361,7 +363,7 @@ class TestNonnegativeWrappers:
         """The separability refusal is not bypassed by the constrained branch."""
         matrix = numpy_ctx.asarray([[2.0, 0.3, 0.0], [0.3, 2.0, 0.1], [0.0, 0.1, 2.0]])
         X = sc.DenseCoordinateSpace((3,), numpy_ctx, geometry=_FullMetric(matrix))
-        v = numpy_ctx.asarray([-3.0, 0.5, 2.0])
+        v = X.element(numpy_ctx.asarray([-3.0, 0.5, 2.0]))
         with pytest.raises(ValueError, match="not diagonal"):
             prox(v, 1.3, X, nonneg=True)
 
@@ -384,7 +386,7 @@ class TestMetricTrap:
         alpha = 0.5
         for _ in range(500):
             grad = numpy_ctx.asarray(to_numpy(x) - to_numpy(y))
-            v = numpy_ctx.asarray(to_numpy(x) - alpha * to_numpy(grad))
+            v = X.element(numpy_ctx.asarray(to_numpy(x) - alpha * to_numpy(grad)))
             x = spo.prox_l1(v, alpha * lam, X)
         np.testing.assert_allclose(to_numpy(x), x_true, atol=1e-8)
 
@@ -414,7 +416,7 @@ class TestMetricTrap:
 # ---------------------------------------------------------------------------
 def test_prox_l1_matches_core_l1_prox_complex_weighted(numpy_complex_ctx):
     X = _weighted_space(numpy_complex_ctx, [2.0, 5.0, 3.0])
-    x = numpy_complex_ctx.asarray([3 + 4j, 0j, -1 + 2j])
+    x = X.element(numpy_complex_ctx.asarray([3 + 4j, 0j, -1 + 2j]))
     np.testing.assert_allclose(
         to_numpy(spo.prox_l1(x, 0.7, X)), to_numpy(sc.L1NormFunctional(X).prox(x, 0.7)), atol=1e-12
     )
@@ -426,7 +428,7 @@ def test_prox_l1_jit_dynamic_step():
     X = sc.DenseCoordinateSpace(
         (3,), ctx, geometry=sc.WeightedInnerProduct(ctx.asarray([2.0, 5.0, 3.0])), check_level="none"
     )
-    x = ctx.asarray([-2.0, 0.1, 3.0])
+    x = X.element(ctx.asarray([-2.0, 0.1, 3.0]))
     compiled = jax.jit(lambda x, t: spo.prox_l1(x, t, X))
     for step in (0.2, 0.7):
         np.testing.assert_allclose(

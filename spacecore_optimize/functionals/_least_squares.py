@@ -9,11 +9,12 @@ expansion as a single front door. It returns an existing
 """
 from __future__ import annotations
 
-import numpy as _np
+import math
 from typing import Any
 
 from spacecore import DiagonalLinOp, InnerProductFunctional, LinOp, LinOpQuadraticForm
-from spacecore.functional._linear import _convert_space_element
+
+from .._common import element_in
 
 
 def least_squares(
@@ -38,8 +39,8 @@ def least_squares(
     ----------
     A : LinOp
         Forward operator ``X -> Y``.
-    b : array-like
-        Observation in ``A.codomain``.
+    b : Element
+        Observation, an element of ``A.codomain``.
     weights : array-like or None, optional
         Positive diagonal residual weights ``w``, giving ``scale <r, diag(w) r>``.
     scale : float, optional
@@ -48,7 +49,9 @@ def least_squares(
     Returns
     -------
     LinOpQuadraticForm
-        The objective; its gradient is ``2 scale A.H (W (A x - b))``.
+        The objective; its gradient is ``2 scale A.H (W (A x - b))``. The linear term
+        ``A.H W b`` and the offset are computed here, so rebuild the objective after
+        changing ``A``, ``b`` or ``weights`` in place.
 
     Examples
     --------
@@ -59,8 +62,8 @@ def least_squares(
     >>> X = sc.DenseCoordinateSpace((2,), ctx)
     >>> Y = sc.DenseCoordinateSpace((2,), ctx)
     >>> A = sc.DenseLinOp(ctx.asarray([[1.0, 0.0], [0.0, 2.0]]), X, Y, ctx)
-    >>> f = spo.least_squares(A, ctx.asarray([1.0, 4.0]))
-    >>> float(f.value(ctx.asarray([1.0, 2.0])))
+    >>> f = spo.least_squares(A, Y.element(ctx.asarray([1.0, 4.0])))
+    >>> float(f.value(X.element(ctx.asarray([1.0, 2.0]))))
     0.0
     """
     # Validate A and scale.
@@ -68,36 +71,38 @@ def least_squares(
         raise TypeError(f"least_squares requires A to be a LinOp, got {type(A).__name__}.")
 
     scale = float(scale)
-    if not _np.isfinite(scale):
+    if not math.isfinite(scale):
         raise ValueError(f"least_squares requires a finite scale, got {scale}.")
 
     X = A.domain
     Y = A.codomain
     ctx = A.ctx
-    b = _convert_space_element(Y, b)  # native members pass through untouched
+    b = element_in(Y, b)
     two_scale = 2.0 * scale
 
-    # Unweighted: Gram A* A, right-hand side A* b, energy <b, b>.
-    if weights is None:
-        gram = A.H @ A
-        rhs = A.H.apply(b)
-        b_energy = Y.inner(b, b)
-    # Weighted: the same with W = diag(w) inserted, after validating w.
-    else:
+    # Use explicit composition because older Dynamo versions cannot trace @ on operators.
+    adjoint, Wb = A.H, b
+    left = adjoint
+    if weights is not None:
         w = ctx.asarray(weights)
-        w_np = _np.asarray(w)
-        if tuple(w_np.shape) != tuple(Y.shape):
+        if tuple(w.shape) != tuple(Y.shape):
             raise ValueError(
                 f"least_squares weights must have the codomain shape {tuple(Y.shape)}, "
-                f"got {tuple(w_np.shape)}."
+                f"got {tuple(w.shape)}."
             )
-        if not _np.all(_np.isfinite(w_np)) or not _np.all(w_np > 0):
-            raise ValueError("least_squares weights must be strictly positive and finite.")
+        # Read the values only eagerly: traced or differentiable weights stay on the backend.
+        xp = ctx.ops.xp
+        if not ctx.ops.is_tracing():
+            # Real weights inherit a complex operator's dtype. Torch cannot order complex arrays.
+            real = xp.real(w)
+            if not bool(xp.all(xp.isfinite(w) & (w == real) & (real > 0))):
+                raise ValueError("least_squares weights must be strictly positive and finite.")
         W = DiagonalLinOp(w, Y, ctx)
-        Wb = W.apply(b)
-        gram = A.H @ W @ A
-        rhs = A.H.apply(Wb)
-        b_energy = Y.inner(b, Wb)
+        left, Wb = left.__matmul__(W), W.apply(b)
+
+    gram = left.__matmul__(A)
+    rhs = adjoint.apply(Wb)
+    b_energy = Y.inner(b, Wb)
 
     # Assemble 1/2 <x, Q x> + <c, x> + a with Q = 2s Gram, c = -2s rhs, a = s energy.
     Q = gram if two_scale == 1.0 else two_scale * gram

@@ -20,6 +20,9 @@ def jax_real_dtype():
 
 
 def to_numpy(x):
+    """Return an element, an array or a tuple of them as host NumPy data."""
+    if isinstance(x, sc.Element):
+        x = x.value
     if isinstance(x, tuple):
         return tuple(to_numpy(xi) for xi in x)
     return np.asarray(x)
@@ -63,7 +66,7 @@ def euclidean_problem(ctx):
     """Return ``(X, F, x_star)`` for ``f(x)=1/2 x^T diag(3,1) x - 3 x0 - 2 x1``."""
     X = sc.DenseCoordinateSpace((2,), ctx)
     Q = sc.DenseLinOp(ctx.asarray([[3.0, 0.0], [0.0, 1.0]]), X, X, ctx)
-    linear = sc.InnerProductFunctional(ctx.asarray([-3.0, -2.0]), X)
+    linear = sc.InnerProductFunctional(X.element(ctx.asarray([-3.0, -2.0])), X)
     F = sc.LinOpQuadraticForm(Q, linear)
     return X, F, np.array([1.0, 2.0])
 
@@ -78,7 +81,7 @@ def weighted_problem(ctx):
     X = sc.DenseCoordinateSpace((3,), ctx, geometry=sc.WeightedInnerProduct(ctx.asarray(w)))
     S = B_SPD / w[:, None]
     Q = sc.DenseLinOp(ctx.asarray(S), X, X, ctx)
-    F = sc.LinOpQuadraticForm(Q, sc.InnerProductFunctional(ctx.asarray(LINEAR), X))
+    F = sc.LinOpQuadraticForm(Q, sc.InnerProductFunctional(X.element(ctx.asarray(LINEAR)), X))
     x_star = -np.linalg.solve(B_SPD, w * LINEAR)
     return X, F, x_star
 

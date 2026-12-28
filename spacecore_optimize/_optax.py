@@ -13,7 +13,8 @@ from typing import Any, Callable, NamedTuple
 
 import numpy as np
 
-from spacecore import TreeSpace
+from spacecore import CapabilityError, Factors
+
 from ._common import domain_with_geometry, require_functional
 
 _ROW_FMT = "{i:>7d}  {v:>+18.8e}  {d:>+18.8e}  {g:>18.3e}"
@@ -122,7 +123,7 @@ class OptaxResult:
         Line-search steps summed over the run; about one extra evaluation each.
     final_value, final_grad_norm : float
         Objective and dual gradient norm at the final point.
-    x_element : Any
+    x_element : Element
         The minimizer, an element of ``F.domain``.
     history : dict
         ``iteration``, ``value``, ``value_delta`` and ``grad_norm`` arrays.
@@ -170,8 +171,8 @@ def minimize_optax(
     ----------
     F : Functional
         Objective on a JAX-backed inner-product space, with ``grad`` implemented.
-    x0 : pytree
-        Initial parameters in ``F.domain``.
+    x0 : Element
+        Initial point, an element of ``F.domain``.
     opt : optax.GradientTransformation
         The optimizer, e.g. ``optax.adam(1e-2)`` or ``optax.lbfgs()``.
     max_iter : int
@@ -179,7 +180,8 @@ def minimize_optax(
     tol : float
         Tolerance on the dual norm of the gradient, measured in the domain geometry.
     project : callable, optional
-        Map applied to the parameters after each update, e.g. a projection.
+        Map from an element of ``F.domain`` to an element of ``F.domain``, applied
+        after each update, e.g. a projection.
     verbose : int
         ``0`` silent, ``1`` summary, ``2`` a row every ``log_every`` iterations.
     log_every, history_every : int
@@ -218,11 +220,11 @@ def minimize_optax(
         ctx = sc.Context(sc.JaxOps(), dtype=np.float32)
         X = sc.DenseCoordinateSpace((2,), ctx, check_level="none")
         Q = sc.DenseLinOp(ctx.asarray([[3.0, 0.0], [0.0, 1.0]]), X, X, ctx)
-        linear = sc.InnerProductFunctional(ctx.asarray([-3.0, -2.0]), X)
+        linear = sc.InnerProductFunctional(X.element(ctx.asarray([-3.0, -2.0])), X)
         F = sc.LinOpQuadraticForm(Q, linear)
 
         res = spo.minimize_optax(F, X.zeros(), optax.adam(1e-1), max_iter=1000, tol=1e-6)
-        # res.x_element is approximately (1.0, 2.0); res.success is True
+        # res.x_element.value is approximately (1.0, 2.0); res.success is True
     """
     # Validate everything before importing optax and jax.
     F = require_functional(F, "minimize_optax")
@@ -256,20 +258,29 @@ def minimize_optax(
     import jax.numpy as jnp
 
     verbose = int(verbose)
-    project_fn = (lambda p: p) if project is None else project
-    # Tree domains iterate on the canonical pytree of x0.
-    params = X.unflatten_tree(X.flatten_tree(x0)) if isinstance(X, TreeSpace) else x0
+    # The loop carries raw payloads: x0 is unwrapped once and the result is wrapped once.
+    params = X._unwrap(x0)
+    # optax would update the two factors of a low-rank member separately, which is another point.
+    if any(isinstance(leaf, Factors) for leaf in jax.tree.leaves(params, is_leaf=lambda v: isinstance(v, Factors))):
+        raise CapabilityError(
+            "minimize_optax cannot start from a factored element: an update of the factors "
+            "is not an update of the point. Densify x0 first, e.g. H.densify(x0)."
+        )
+
+    def project_fn(p: Any) -> Any:
+        return p if project is None else X._unwrap(project(X._wrap(p)))
+
     # Lets line-search optimizers receive value, grad and value_fn in update().
     opt = optax.with_extra_args_support(opt)
 
     def evaluate(p: Any):
-        value, mgrad = F.value_and_grad(p)  # fused value + metric (Riesz) gradient
-        grad = X.riesz(mgrad)  # metric -> coordinate gradient for optax
+        value, mgrad = F._value_and_grad_core(p)  # fused value + metric (Riesz) gradient
+        grad = X._riesz_core(mgrad)  # metric -> coordinate gradient for optax
         # Stop on the dual norm of the differential, which is the X-norm of the Riesz gradient.
         return value, grad, X.ops.sqrt(X._real_inner_core(mgrad, mgrad))
 
     def value_fn(p: Any):  # objective for line-search optimizers (optax minimizes)
-        return F.value(p)
+        return F._value_core(p)
 
     # One optimizer update, then projection, then a fused re-evaluation.
     def step(state: _OptaxState) -> _OptaxState:
@@ -403,13 +414,12 @@ def minimize_optax(
     nfev = njev = num_iters + 1
     final_value = float(np.real(final.value))
     final_grad_norm = float(final.grad_norm)
-    # Return the minimizer as an element of F.domain (bound element for a
-    # structured space; the raw array is already an element otherwise). It is
-    # taken from the device output, not the host copy, so it stays on X's backend.
-    params = out.state.params
-    x_element = X.element(params) if isinstance(X, TreeSpace) else params
     # Status 2: diverged; 0: converged; 1: iteration cap.
     finite = bool(np.asarray(result.finite))
+    # The minimizer is taken from the device output, not the host copy, so it stays on
+    # X's backend. A finite result is checked as a member: an optimizer may leave the space.
+    params = out.state.params
+    x_element = X.element(params) if finite else X._wrap(params)
     success = finite and final_grad_norm <= tol
     if not finite:
         status, message = 2, "diverged: value or gradient became nonfinite"

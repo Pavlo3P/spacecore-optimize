@@ -34,15 +34,6 @@ def _diagonal_weights_or_raise(X: Any, fname: str) -> Any:
     )
 
 
-def _require_member_shape(X: Any, arr: Any, name: str, fname: str) -> None:
-    """Raise when ``arr`` does not have the coordinate shape of ``X``."""
-    shape = tuple(getattr(arr, "shape", ()))
-    if shape != tuple(X.shape):
-        raise ValueError(
-            f"{fname} {name} must have the space shape {tuple(X.shape)}, got {shape}."
-        )
-
-
 def generalized_shrinkage(
     X: Any,
     *,
@@ -65,10 +56,10 @@ def generalized_shrinkage(
     ----------
     X : Space
         Euclidean or diagonal-metric space; other metrics raise.
-    c : array-like
-        Metric gradient in ``X``.
-    x0 : array-like
-        Proximal center in ``X``.
+    c : Element
+        Metric gradient, an element of ``X``.
+    x0 : Element
+        Proximal center, an element of ``X``.
     eps : float
         Positive quadratic weight.
     lam : float, optional
@@ -81,17 +72,14 @@ def generalized_shrinkage(
     Element
         The minimizer.
     """
-    # Validate eps, lam, the metric, the shapes, and nonneg on real spaces only.
+    # Validate eps, lam, the metric, the elements, and nonneg on real spaces only.
     validate_step(eps, X, "generalized_shrinkage eps")
     validate_step(lam, X, "generalized_shrinkage lam", positive=False)
 
     weights = _diagonal_weights_or_raise(X, "generalized_shrinkage")
 
     ops = X.ops
-    c = X.ctx.asarray(c)
-    x0 = X.ctx.asarray(x0)
-    _require_member_shape(X, c, "c", "generalized_shrinkage")
-    _require_member_shape(X, x0, "x0", "generalized_shrinkage")
+    c, x0 = X._unwrap(c), X._unwrap(x0)
     if nonneg and ops.is_complex_dtype(ops.get_dtype(x0)):
         raise ValueError("generalized_shrinkage(nonneg=True) is defined for real spaces only.")
 
@@ -107,9 +95,9 @@ def generalized_shrinkage(
 
     # On x >= 0 the l1 term is linear, so the step is a one-sided shift.
     if nonneg:
-        return ops.maximum(v - tau, ops.zeros_like(v))
+        return X._wrap(ops.maximum(v - tau, ops.zeros_like(v)))
     # Soft-threshold; tau == 0 collapses to the identity v.
-    return _soft_threshold(ops, v, tau)
+    return X._wrap(_soft_threshold(ops, v, tau))
 
 
 def prox_l1(v: Any, t: Any, X: Any, *, nonneg: bool = False) -> Any:
@@ -118,8 +106,8 @@ def prox_l1(v: Any, t: Any, X: Any, *, nonneg: bool = False) -> Any:
 
     Parameters
     ----------
-    v : array-like
-        Point in ``X``.
+    v : Element
+        Point, an element of ``X``.
     t : float
         Non-negative threshold.
     X : Space
@@ -136,8 +124,6 @@ def prox_l1(v: Any, t: Any, X: Any, *, nonneg: bool = False) -> Any:
     """
     # prox of t ||.||_1 = shrinkage with c = 0, x0 = v, eps = 1/2.
     validate_step(t, X, "prox_l1", positive=False)
-    v = X.ctx.asarray(v)
-    _require_member_shape(X, v, "v", "prox_l1")
     return generalized_shrinkage(X, c=X.zeros(), x0=v, eps=0.5, lam=t, nonneg=nonneg)
 
 
@@ -147,8 +133,8 @@ def prox_l2sq(v: Any, t: Any, X: Any, *, nonneg: bool = False) -> Any:
 
     Parameters
     ----------
-    v : array-like
-        Point in ``X``.
+    v : Element
+        Point, an element of ``X``.
     t : float
         Non-negative step size.
     X : Space
@@ -164,10 +150,8 @@ def prox_l2sq(v: Any, t: Any, X: Any, *, nonneg: bool = False) -> Any:
     """
     # prox of (t/2) ||.||^2 = shrinkage with c = -v, x0 = 0, eps = (1 + t) / 2.
     validate_step(t, X, "prox_l2sq", positive=False)
-    v = X.ctx.asarray(v)
-    _require_member_shape(X, v, "v", "prox_l2sq")
     return generalized_shrinkage(
-        X, c=-v, x0=X.zeros(), eps=0.5 * (1.0 + t), lam=0.0, nonneg=nonneg
+        X, c=X.scale(-1.0, v), x0=X.zeros(), eps=0.5 * (1.0 + t), lam=0.0, nonneg=nonneg
     )
 
 
@@ -177,8 +161,8 @@ def project_nonneg(v: Any, X: Any) -> Any:
 
     Parameters
     ----------
-    v : array-like
-        Point in ``X``.
+    v : Element
+        Point, an element of ``X``.
     X : Space
         Euclidean or diagonal-metric space.
 
@@ -188,6 +172,4 @@ def project_nonneg(v: Any, X: Any) -> Any:
         ``max(v, 0)``; positive diagonal weights do not change each scalar minimizer.
         Beck, *First-Order Methods in Optimization*, Lemma 6.5 (``mu = 0``).
     """
-    v = X.ctx.asarray(v)
-    _require_member_shape(X, v, "v", "project_nonneg")
     return generalized_shrinkage(X, c=X.zeros(), x0=v, eps=0.5, lam=0.0, nonneg=True)
